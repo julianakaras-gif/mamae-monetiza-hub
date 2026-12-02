@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { Check, Loader2, X, Mail, Eye, EyeOff } from "lucide-react";
 import Logo from "@/components/Logo";
@@ -85,10 +85,10 @@ const Login = () => {
     <div className="min-h-screen flex animate-fade-in">
       <Helmet>
         <title>Entrar | Talento</title>
-        <meta name="description" content="Acesse sua conta Talento e continue sua trilha com os 26 agentes de IA do Método Mamãe Monetiza." />
+        <meta name="description" content="Acesse sua conta Talento e continue sua trilha com os assistentes de IA." />
         <link rel="canonical" href="https://mamae-monetiza-hub.lovable.app/login" />
         <meta property="og:title" content="Entrar | Talento" />
-        <meta property="og:description" content="Acesse sua conta Talento e continue sua trilha com os 26 agentes de IA do Método Mamãe Monetiza." />
+        <meta property="og:description" content="Acesse sua conta Talento e continue sua trilha com os assistentes de IA." />
         <meta property="og:url" content="https://mamae-monetiza-hub.lovable.app/login" />
       </Helmet>
       {/* Left column */}
@@ -117,7 +117,7 @@ const Login = () => {
           </h1>
 
           <p className="text-[15px] mb-10 max-w-[380px] mx-auto" style={{ color: "hsl(var(--primary-foreground) / 0.65)" }}>
-            O app do Método Mamãe Monetiza. 26 agentes de IA para te guiar do zero ao negócio que funciona de verdade.
+            O app que te guia, com assistentes de IA, do zero ao seu negócio digital.
           </p>
 
           <div className="space-y-4 text-left">
@@ -236,9 +236,9 @@ const Login = () => {
 
           <p className="text-center text-sm text-muted-foreground mt-8">
             Não tem acesso?{" "}
-            <a href="/" className="text-warm-brown font-bold hover:underline">
-              Conheça o método
-            </a>
+            <Link to="/conheca" className="text-warm-brown font-bold hover:underline">
+              Conheça o app
+            </Link>
           </p>
         </div>
       </div>

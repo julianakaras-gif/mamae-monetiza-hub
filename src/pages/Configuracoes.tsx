@@ -300,7 +300,7 @@ const Configuracoes = () => {
         </p>
         <ul className="space-y-2 mb-6">
           {[
-            "Acesso a todos os 26 agentes",
+            "Acesso a todos os agentes",
             "Trilha completa de 6 fases",
             "Histórico de conversas salvo por projeto",
             "Serena disponível a qualquer momento",
@@ -393,7 +393,7 @@ const Configuracoes = () => {
             </div>
             <div>
               <label htmlFor="config-new-project-desc" className="block text-sm font-medium mb-1.5" style={{ color: "hsl(var(--primary))" }}>Descrição (opcional)</label>
-              <textarea id="config-new-project-desc" value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Curso para mães que querem meditar" rows={3} className={`${inputStyle} resize-none`} style={{ fontSize: 15, borderColor: "hsl(var(--border))" }} />
+              <textarea id="config-new-project-desc" value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Curso para mulheres que querem meditar" rows={3} className={`${inputStyle} resize-none`} style={{ fontSize: 15, borderColor: "hsl(var(--border))" }} />
             </div>
           </div>
           <div className="flex gap-3 mt-4">

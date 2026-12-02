@@ -10,6 +10,7 @@ import AppLayout from "@/components/AppLayout";
 import Login from "@/pages/Login";
 import ResetPassword from "@/pages/ResetPassword";
 import Index from "@/pages/Index";
+import Conheca from "@/pages/Conheca";
 import AcessoBloqueado from "@/pages/AcessoBloqueado";
 import Home from "@/pages/Home";
 import Trilha from "@/pages/Trilha";
@@ -79,6 +80,7 @@ const App = () => (
                 </PublicRoute>
               }
             />
+            <Route path="/conheca" element={<Conheca />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/acesso-bloqueado" element={<AcessoBloqueado />} />
 

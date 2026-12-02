@@ -1,10 +1,10 @@
 # Talento
 
-> Método Mamãe Monetiza: 26 agentes de IA que guiam mães empreendedoras na construção de um negócio digital do zero, com tempo, leveza e direção clara.
+> Talento: app com assistentes de IA para mulheres criarem negócio digital, passo a passo, até a primeira venda.
 
-Talento é a plataforma do Método Mamãe Monetiza. Cada agente é especializado em uma parte do negócio (descoberta, estratégia, produto, conteúdo, vendas, execução) e os agentes compartilham contexto entre si, de modo que a aluna nunca precisa repetir o que já contou.
+Cada assistente é especializado em uma parte do negócio e os assistentes compartilham contexto entre si, de modo que a usuária nunca precisa repetir o que já contou. O Talento não promete faturamento nem prazo.
 
 ## Pages
 
-- [Página inicial](/): Apresenta o método, os 26 agentes, depoimentos, preços e FAQ.
-- [Login](/login): Entrada para alunas ativas do Método Mamãe Monetiza.
+- [Conheça o app](/conheca): Apresenta como o Talento funciona e os caminhos disponíveis.
+- [Login](/login): Entrada para quem já tem acesso ao Talento.

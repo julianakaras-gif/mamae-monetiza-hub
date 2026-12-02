@@ -30,7 +30,7 @@ const AcessoBloqueado = () => {
         </h1>
 
         <p className="text-muted-foreground text-sm mb-8 leading-relaxed">
-          Sua conta ainda não foi liberada. Entre em contato com a equipe do Método Mamãe Monetiza para liberar seu acesso aos 26 agentes.
+          Sua conta ainda não foi liberada. Fale com a equipe do Talento para liberar seu acesso.
         </p>
 
         <button

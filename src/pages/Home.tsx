@@ -320,7 +320,7 @@ function NewProjectModal({ open, onClose, name, setName, desc, setDesc, creating
               id="home-new-project-desc"
               value={desc}
               onChange={(e) => setDesc(e.target.value)}
-              placeholder="Curso para mães que querem meditar em 5 minutos"
+              placeholder="Curso para mulheres que querem meditar em 5 minutos"
               rows={3}
               className="w-full rounded-xl border px-3 py-2.5 bg-card resize-none focus:outline-none focus:ring-2 focus:ring-ring"
               style={{ fontSize: 15, borderColor: "hsl(var(--border))" }}

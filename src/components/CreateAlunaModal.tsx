@@ -180,7 +180,7 @@ export default function CreateAlunaModal({ open, onClose, onSuccess }: Props) {
           {/* Nicho */}
           <div>
             <label className="text-xs uppercase tracking-widest mb-1 block" style={{ color: "hsl(var(--muted-foreground))" }}>Nicho</label>
-            <input value={niche} onChange={(e) => setNiche(e.target.value)} className={inputStyle} style={borderStyle} placeholder="Ex: maternidade, finanças, artesanato..." />
+            <input value={niche} onChange={(e) => setNiche(e.target.value)} className={inputStyle} style={borderStyle} placeholder="Ex: bem-estar, finanças, artesanato..." />
           </div>
 
           {/* Instagram */}
