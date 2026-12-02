@@ -1,35 +1,36 @@
 ---
-name: Prospera design tokens
-description: Full color palette, fonts, borders, shadows for Prospera / Método Mamãe Monetiza
+name: Talento design tokens
+description: Full color palette, fonts, borders, shadows for Talento (rebrand of Prospera, Dec 2026)
 type: design
 ---
-## Colors
-- sage-dark: #1C3C2C (sidebar, hero bg, primary buttons)
-- sage-mid: #3A5C46 (secondary actions, highlights)
-- sage-light: #6E9876 (labels, muted accents)
-- sage-pale: #B6D0BE (soft backgrounds, tags)
-- gold: #C6A86C (CTA buttons, active indicators, badges)
-- gold-light: #DEC888 (pill badges on dark bg)
-- ivory: #F5F1E9 (app background)
-- ivory-dark: #EDE5D2
-- warm-brown: #7A5535 (links, phase 1 color)
-- border: #E2D9C8
+
+## Colors (rosé e vinho)
+
+- creme: #FBF6F3 (app background)
+- blush: #F0D9D3 (soft backgrounds, tags)
+- blush-light: #F0E4E0 (borders, muted surfaces)
+- rosé: #C98B86 (accents, highlights)
+- vinho: #7A2E43 (primary buttons, titles, active states)
+- vinho-escuro: #4F1D2C (sidebar, dark hero backgrounds)
+- dourado: #B8925A (stars, favorites, small details)
+- text: #3D2A2E (main text)
+- text-muted: #7A6467 (secondary text)
+- Tokens live in src/index.css as HSL (legacy names sage-*, gold, ivory, warm-brown now hold these rosé/vinho values).
+- NEVER reintroduce the old green/sage/ivory palette (#1C3C2C, #3A5C46, #6E9876, #B6D0BE, #C6A86C, #F5F1E9).
 
 ## Fonts
-- Italiana (serif) for headings, logo "Prospera", `.font-display`
-- Instrument Sans for body text, `.font-sans`
-- NEVER use Raleway or Georgia anymore
+
+- Cormorant Garamond (serif) for headings, logo "Talento", `.font-display`
+- Montserrat for body text, `.font-sans`
 
 ## Phase colors
-1. Descoberta: #7A5535
-2. Estratégia: #3A5C46
-3. Produto: #1C3C2C
-4. Conteúdo: #C6A86C
-5. Vendas: #6E9876
-Serena: #6E9876
+
+Use only tones from the palette above (vinho, rosé, dourado, blush, text-muted).
 
 ## Rules
-- Background: #F5F1E9 (ivory)
+
+- Background: #FBF6F3 (creme)
+- Text on vinho: creme. Text on light backgrounds: #3D2A2E.
 - Border radius: 12-20px cards, 40px pill buttons
 - Max shadow: 0 4px 16px rgba(0,0,0,0.08)
 - NEVER use em dash (--) in UI text
