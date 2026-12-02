@@ -21,7 +21,7 @@ const ChatMessageContent = ({ content, role }: ChatMessageContentProps) => {
           </div>
         ),
         thead: ({ children }) => (
-          <thead style={{ backgroundColor: "rgba(41,166,171,0.1)" }}>{children}</thead>
+          <thead style={{ backgroundColor: "hsl(var(--accent) / 0.1)" }}>{children}</thead>
         ),
         th: ({ children }) => (
           <th className="text-left px-3 py-2 text-xs font-bold text-foreground border-b border-border">

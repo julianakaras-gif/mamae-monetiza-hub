@@ -135,9 +135,9 @@ const Trilha = () => {
       {activeProject && (
         <div
           className="flex items-center justify-between px-4 md:px-8 py-3"
-          style={{ backgroundColor: "#1C3C2C" }}
+          style={{ backgroundColor: "hsl(var(--primary))" }}
         >
-          <div className="flex items-center gap-2 text-white" style={{ fontSize: 14 }}>
+          <div className="flex items-center gap-2 text-primary-foreground" style={{ fontSize: 14 }}>
             <FolderOpen size={16} />
             <span>
               Projeto ativo: <strong>{activeProject.name}</strong>
@@ -146,7 +146,7 @@ const Trilha = () => {
           <button
             onClick={() => navigate("/home")}
             className="transition-opacity hover:opacity-80"
-            style={{ color: "#B6D0BE", fontSize: 13 }}
+            style={{ color: "hsl(var(--primary-foreground))", fontSize: 13 }}
           >
             Trocar projeto
           </button>
@@ -157,7 +157,7 @@ const Trilha = () => {
         <div className="flex items-start gap-3 mb-4">
           <div
             className="w-10 h-10 md:w-12 md:h-12 rounded-lg flex items-center justify-center text-xl md:text-2xl shrink-0"
-            style={{ backgroundColor: `${trilha.cor}15` }}
+            style={{ backgroundColor: `color-mix(in srgb, ${trilha.cor} 8%, transparent)` }}
           >
             {trilha.emoji}
           </div>
@@ -197,8 +197,8 @@ const Trilha = () => {
                   isActive ? "" : "opacity-40 hover:opacity-60"
                 }`}
                 style={{
-                  backgroundColor: isActive ? `${t.cor}20` : "transparent",
-                  border: `1px solid ${isActive ? t.cor : "#E2D9C8"}`,
+                  backgroundColor: isActive ? `color-mix(in srgb, ${t.cor} 13%, transparent)` : "transparent",
+                  border: `1px solid ${isActive ? t.cor : "hsl(var(--border))"}`,
                   color: isActive ? t.cor : "hsl(var(--muted-foreground))",
                 }}
                 aria-current={isActive ? "true" : undefined}
@@ -211,7 +211,7 @@ const Trilha = () => {
         </div>
 
         {isAdmin && previewTrilhaId && previewTrilhaId !== projectTrilhaId && (
-          <div className="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between">
+          <div className="mb-4 p-3 rounded-lg bg-secondary border border-border text-foreground text-xs flex items-center justify-between">
             <span>
               Modo prévia (admin): mostrando a trilha <strong>{TRILHAS[previewTrilhaId].nome}</strong>, não é a trilha real deste projeto.
             </span>
@@ -227,7 +227,7 @@ const Trilha = () => {
         <div className="flex items-center justify-between mb-6">
           <Badge
             className="text-xs px-2 py-0.5 border-0"
-            style={{ backgroundColor: `${trilha.cor}20`, color: trilha.cor }}
+            style={{ backgroundColor: `color-mix(in srgb, ${trilha.cor} 13%, transparent)`, color: trilha.cor }}
           >
             {done}/{total} concluído
           </Badge>

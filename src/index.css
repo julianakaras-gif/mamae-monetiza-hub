@@ -4,56 +4,55 @@
 
 @layer base {
   :root {
-    --sage-dark: 34 6% 23%;
-    --sage-mid: 207 13% 48%;
-    --sage-light: 120 7% 57%;
-    --sage-pale: 34 33% 92%;
-    --sage-xlight: 38 40% 96%;
-    --gold: 30 35% 64%;
-    --gold-light: 30 35% 64%;
-    --ivory: 38 40% 96%;
-    --ivory-dark: 34 33% 92%;
-    --warm-brown: 34 6% 23%;
-    --border-color: 34 33% 92%;
-
-    --background: 38 40% 96%;
-    --foreground: 34 6% 23%;
-
-    --card: 0 0% 100%;
-    --card-foreground: 34 6% 23%;
-
-    --popover: 0 0% 100%;
-    --popover-foreground: 34 6% 23%;
-
-    --primary: 207 13% 48%;
-    --primary-foreground: 0 0% 100%;
-
-    --secondary: 30 35% 64%;
-    --secondary-foreground: 34 6% 23%;
-
-    --muted: 34 33% 92%;
-    --muted-foreground: 33 4% 42%;
-
-    --accent: 120 7% 57%;
-    --accent-foreground: 34 6% 23%;
-
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 100%;
-
-    --border: 34 33% 92%;
-    --input: 34 33% 92%;
-    --ring: 207 13% 48%;
-
+    --sage-dark: 343.4211 45.2381% 32.9412%;
+    --sage-mid: 343.4211 45.2381% 32.9412%;
+    --sage-light: 4.4776 38.2857% 65.6863%;
+    --sage-pale: 12.4138 49.1525% 88.4314%;
+    --sage-xlight: 22.5000 50.0000% 96.8627%;
+    --gold: 35.7447 39.8305% 53.7255%;
+    --gold-light: 35.7447 39.8305% 53.7255%;
+    --ivory: 22.5000 50.0000% 96.8627%;
+    --ivory-dark: 15.0000 34.7826% 90.9804%;
+    --warm-brown: 347.3684 18.4466% 20.1961%;
+    --border-color: 12.4138 49.1525% 88.4314%;
+    --background: 22.5000 50.0000% 96.8627%;
+    --foreground: 347.3684 18.4466% 20.1961%;
+    --card: 22.5000 50.0000% 96.8627%;
+    --card-foreground: 347.3684 18.4466% 20.1961%;
+    --popover: 22.5000 50.0000% 96.8627%;
+    --popover-foreground: 347.3684 18.4466% 20.1961%;
+    --primary: 343.4211 45.2381% 32.9412%;
+    --primary-foreground: 22.5000 50.0000% 96.8627%;
+    --secondary: 12.4138 49.1525% 88.4314%;
+    --secondary-foreground: 347.3684 18.4466% 20.1961%;
+    --muted: 15.0000 34.7826% 90.9804%;
+    --muted-foreground: 351.8182 9.9099% 43.5294%;
+    --accent: 4.4776 38.2857% 65.6863%;
+    --accent-foreground: 347.3684 18.4466% 20.1961%;
+    --destructive: 343.4211 45.2381% 32.9412%;
+    --destructive-foreground: 22.5000 50.0000% 96.8627%;
+    --border: 12.4138 49.1525% 88.4314%;
+    --input: 12.4138 49.1525% 88.4314%;
+    --ring: 343.4211 45.2381% 32.9412%;
+    --sidebar-background: 343.4211 45.2381% 32.9412%;
+    --sidebar-foreground: 22.5000 50.0000% 96.8627%;
+    --sidebar-primary: 4.4776 38.2857% 65.6863%;
+    --sidebar-primary-foreground: 347.3684 18.4466% 20.1961%;
+    --sidebar-accent: 342.0000 46.2963% 21.1765%;
+    --sidebar-accent-foreground: 22.5000 50.0000% 96.8627%;
+    --sidebar-border: 4.4776 38.2857% 65.6863%;
+    --sidebar-ring: 12.4138 49.1525% 88.4314%;
+    --wine-dark: 342.0000 46.2963% 21.1765%;
     --radius: 0.75rem;
-
-    --sidebar-background: 34 6% 23%;
-    --sidebar-foreground: 38 40% 96%;
-    --sidebar-primary: 207 13% 48%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 33 4% 42%;
-    --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 33 4% 42%;
-    --sidebar-ring: 207 13% 48%;
+    --gradient-auth: linear-gradient(160deg, hsl(var(--primary)) 0%, hsl(var(--wine-dark)) 100%);
+    --gradient-project: linear-gradient(135deg, hsl(var(--wine-dark)) 0%, hsl(var(--primary)) 100%);
+    --gradient-progress: linear-gradient(90deg, hsl(var(--accent)), hsl(var(--gold)));
+    --gradient-support: linear-gradient(135deg, hsl(var(--background)) 0%, hsl(var(--border)) 100%);
+    --gradient-serena: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--wine-dark)));
+    --shadow-subtle: 0 4px 16px hsl(var(--wine-dark) / 0.08);
+    --shadow-card: 0 8px 32px hsl(var(--wine-dark) / 0.12);
+    --shadow-tour: 0 12px 40px hsl(var(--wine-dark) / 0.15);
+    --shadow-serena: 0 8px 28px hsl(var(--wine-dark) / 0.55), 0 0 0 4px hsl(var(--gold) / 0.35);
   }
 }
 
@@ -116,50 +115,50 @@
   animation: fadeIn 0.35s ease forwards;
 }
 
-/* Driver.js onboarding tour — Prospera theme */
+/* Driver.js onboarding tour — Talento theme */
 .driver-popover {
-  background-color: #FFFDF8 !important;
+  background-color: hsl(var(--card)) !important;
   border-radius: 16px !important;
-  border: 1px solid #E2D9C8 !important;
-  box-shadow: 0 12px 40px rgba(28, 60, 44, 0.15) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  box-shadow: var(--shadow-tour) !important;
 }
 
 .driver-popover .driver-popover-title {
-  font-family: "Georgia", serif !important;
-  color: #1C3C2C !important;
+  font-family: "Cormorant Garamond", serif !important;
+  color: hsl(var(--primary)) !important;
   font-size: 16px !important;
   font-weight: bold !important;
 }
 
 .driver-popover .driver-popover-description {
-  font-family: "Instrument Sans", sans-serif !important;
-  color: #3A3A3A !important;
+  font-family: "Montserrat", sans-serif !important;
+  color: hsl(var(--foreground)) !important;
   font-size: 14px !important;
   line-height: 1.6 !important;
 }
 
 .driver-popover .driver-popover-next-btn,
 .driver-popover .driver-popover-close-btn[aria-label="done"] {
-  background-color: #1C3C2C !important;
-  color: #F5F1E9 !important;
+  background-color: hsl(var(--primary)) !important;
+  color: hsl(var(--background)) !important;
   border: none !important;
   border-radius: 8px !important;
-  font-family: "Instrument Sans", sans-serif !important;
+  font-family: "Montserrat", sans-serif !important;
   font-weight: 600 !important;
   text-shadow: none !important;
 }
 
 .driver-popover .driver-popover-prev-btn {
   background-color: transparent !important;
-  color: #1C3C2C !important;
-  border: 1px solid #1C3C2C !important;
+  color: hsl(var(--primary)) !important;
+  border: 1px solid hsl(var(--primary)) !important;
   border-radius: 8px !important;
-  font-family: "Instrument Sans", sans-serif !important;
+  font-family: "Montserrat", sans-serif !important;
 }
 
 .driver-popover .driver-popover-progress-text {
-  color: #6E9876 !important;
-  font-family: "Instrument Sans", sans-serif !important;
+  color: hsl(var(--muted-foreground)) !important;
+  font-family: "Montserrat", sans-serif !important;
   font-size: 13px !important;
 }
 

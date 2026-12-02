@@ -1,12 +1,12 @@
 {
-  "name": "Prospera · Método Mamãe Monetiza",
-  "short_name": "Prospera",
+  "name": "Talento · Método Mamãe Monetiza",
+  "short_name": "Talento",
   "description": "Sua trilha de especialistas em IA para construir o negócio que você merecia ter antes.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#1C3C2C",
-  "theme_color": "#1C3C2C",
+  "background_color": "#FBF6F3",
+  "theme_color": "#7A2E43",
   "icons": [
     {
       "src": "/icons/icon-192.png",

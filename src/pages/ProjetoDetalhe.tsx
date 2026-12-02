@@ -71,7 +71,7 @@ const ProjetoDetalhe = () => {
             const info = findAgent(s.agent_id);
             const agentName = info?.name || s.agent_id;
             const agentRole = info?.role || "";
-            const color = "#1C3C2C";
+            const color = "hsl(var(--primary))";
 
             return (
               <button
@@ -81,7 +81,7 @@ const ProjetoDetalhe = () => {
               >
                 <div
                   className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
-                  style={{ backgroundColor: `${color}15`, color }}
+                  style={{ backgroundColor: `color-mix(in srgb, ${color} 8%, transparent)`, color }}
                 >
                   {agentName.charAt(0)}
                 </div>

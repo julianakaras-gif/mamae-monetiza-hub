@@ -21,7 +21,7 @@ const AppSidebar = () => {
   const userName = profile?.name || "Aluna";
 
   return (
-    <aside className="w-[218px] min-h-screen flex flex-col shrink-0" style={{ backgroundColor: "#1C3C2C", color: "#fff" }}>
+    <aside className="w-[218px] min-h-screen flex flex-col shrink-0" style={{ backgroundColor: "hsl(var(--primary))", color: "hsl(var(--primary-foreground))" }}>
       {/* Logo */}
       <div className="pt-7 pb-7 flex justify-center">
         <Logo size={56} light />
@@ -42,8 +42,8 @@ const AppSidebar = () => {
                 id={(item as any).id || undefined}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors relative ${
                   isActive
-                    ? "bg-[rgba(255,255,255,0.13)]"
-                    : "hover:bg-[rgba(255,255,255,0.07)]"
+                    ? "bg-primary-foreground/[0.13]"
+                    : "hover:bg-primary-foreground/[0.07]"
                 }`}
               >
                 <item.icon size={18} />
@@ -58,7 +58,7 @@ const AppSidebar = () => {
       </div>
 
       {/* Divider */}
-      <div className="mx-4 my-3 border-t border-[rgba(255,255,255,0.1)]" />
+      <div className="mx-4 my-3 border-t border-primary-foreground/10" />
 
 
       {/* Spacer */}
@@ -72,12 +72,12 @@ const AppSidebar = () => {
           </p>
           <span className="text-xs font-bold">{progressPercent}%</span>
         </div>
-        <div className="h-2 rounded-full bg-[rgba(255,255,255,0.1)] overflow-hidden">
+        <div className="h-2 rounded-full bg-primary-foreground/10 overflow-hidden">
           <div
             className="h-full rounded-full transition-all"
             style={{
               width: `${progressPercent}%`,
-              background: "linear-gradient(90deg, #6E9876, #C6A86C)",
+              background: "var(--gradient-progress)",
             }}
           />
         </div>
@@ -85,7 +85,7 @@ const AppSidebar = () => {
 
       {/* User card */}
       <div className="px-4 pb-4">
-        <div className="flex items-center gap-3 p-3 rounded-xl bg-[rgba(255,255,255,0.07)]">
+        <div className="flex items-center gap-3 p-3 rounded-xl bg-primary-foreground/[0.07]">
           <div className="w-9 h-9 rounded-full bg-gold flex items-center justify-center text-sm font-bold text-sage-dark shrink-0">
             {userInitial}
           </div>

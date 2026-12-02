@@ -22,9 +22,9 @@ const AgentCard = memo(({ agent, color, status, isFavorite, onToggleFavorite, on
   const isSkipped = status === "skipped";
   const isUnlocked = status === "unlocked";
 
-  const borderColor = isLocked ? "#E2D9C8" : color;
-  const avatarBg = isLocked ? "rgba(226, 217, 200, 0.15)" : `${color}15`;
-  const avatarColor = isLocked ? "#b0a89f" : color;
+  const borderColor = isLocked ? "hsl(var(--border))" : color;
+  const avatarBg = isLocked ? "hsl(var(--border) / 0.15)" : `color-mix(in srgb, ${color} 8%, transparent)`;
+  const avatarColor = isLocked ? "hsl(var(--muted-foreground))" : color;
   const photoUrl = getAgentPhotoUrl(agent.id);
 
   const handleToggleFavorite = (e: React.MouseEvent) => {
@@ -77,7 +77,7 @@ const AgentCard = memo(({ agent, color, status, isFavorite, onToggleFavorite, on
       <div className="flex-1 min-w-0">
         <p className="font-display text-sm text-foreground">{agent.name}</p>
         {agent.id === "serena" && (
-          <p style={{ fontFamily: "'Instrument Sans', sans-serif", fontSize: 12, color: "#6E9876" }}>
+          <p style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 12, color: "hsl(var(--muted-foreground))" }}>
             Apoio emocional &amp; Mindset
           </p>
         )}

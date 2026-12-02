@@ -126,8 +126,8 @@ const AdminPage = () => {
 
   if (adminLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: "#F5F1E9" }}>
-        <div className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: "#6E9876", borderTopColor: "transparent" }} />
+      <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: "hsl(var(--background))" }}>
+        <div className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: "hsl(var(--muted-foreground))", borderTopColor: "transparent" }} />
       </div>
     );
   }
@@ -135,27 +135,27 @@ const AdminPage = () => {
   if (!isAdmin) return <Navigate to="/trilha" replace />;
 
   return (
-    <div className="min-h-screen" style={{ backgroundColor: "#F5F1E9" }}>
+    <div className="min-h-screen" style={{ backgroundColor: "hsl(var(--background))" }}>
       {/* Header */}
-      <div style={{ backgroundColor: "#1C3C2C" }} className="px-6 py-5 md:px-10">
+      <div style={{ backgroundColor: "hsl(var(--primary))" }} className="px-6 py-5 md:px-10">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div>
-            <h1 className="font-display text-white" style={{ fontSize: 28 }}>Painel Admin - Prospera</h1>
-            <p style={{ fontSize: 14, color: "#B6D0BE" }}>
+            <h1 className="font-display text-primary-foreground" style={{ fontSize: 28 }}>Painel Admin - Talento</h1>
+            <p style={{ fontSize: 14, color: "hsl(var(--primary-foreground) / 0.8)" }}>
               {alunas.length} aluna{alunas.length !== 1 ? "s" : ""} cadastrada{alunas.length !== 1 ? "s" : ""}
             </p>
           </div>
           <div className="flex items-center gap-3">
             <button
               onClick={() => setModalOpen(true)}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg text-white font-medium text-sm transition-opacity hover:opacity-90"
-              style={{ backgroundColor: "#6E9876" }}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg text-primary-foreground font-medium text-sm transition-opacity hover:opacity-90"
+              style={{ backgroundColor: "hsl(var(--primary))" }}
             >
               <UserPlus size={16} /> Nova aluna
             </button>
             <button
               onClick={() => navigate("/trilha")}
-              className="flex items-center gap-2 text-white font-medium transition-opacity hover:opacity-80"
+              className="flex items-center gap-2 text-primary-foreground font-medium transition-opacity hover:opacity-80"
               style={{ fontSize: 14 }}
             >
               <ArrowLeft size={16} /> Voltar ao app
@@ -175,41 +175,41 @@ const AdminPage = () => {
           ].map((c) => (
             <div
               key={c.label}
-              className="bg-white rounded-2xl p-5"
-              style={{ border: "1px solid #E2D9C8", borderLeft: "4px solid #C6A86C" }}
+              className="bg-card rounded-2xl p-5"
+              style={{ border: "1px solid hsl(var(--border))", borderLeft: "4px solid hsl(var(--gold))" }}
             >
               <div className="flex items-center gap-2 mb-2">
-                <c.icon size={18} style={{ color: "#6E9876" }} />
-                <span style={{ fontSize: 12, color: "#6E9876" }} className="uppercase tracking-widest">{c.label}</span>
+                <c.icon size={18} style={{ color: "hsl(var(--muted-foreground))" }} />
+                <span style={{ fontSize: 12, color: "hsl(var(--muted-foreground))" }} className="uppercase tracking-widest">{c.label}</span>
               </div>
-              <p className="font-display" style={{ fontSize: 28, color: "#1C3C2C" }}>{c.value}</p>
+              <p className="font-display" style={{ fontSize: 28, color: "hsl(var(--primary))" }}>{c.value}</p>
             </div>
           ))}
         </div>
 
         {/* Search */}
         <div className="relative mb-5">
-          <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "#B6D0BE" }} />
+          <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "hsl(var(--muted-foreground))" }} />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar por nome, e-mail ou nicho..."
-            className="w-full pl-10 pr-4 py-3 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-ring"
-            style={{ fontSize: 15, border: "1px solid #E2D9C8" }}
+            className="w-full pl-10 pr-4 py-3 rounded-xl bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+            style={{ fontSize: 15, border: "1px solid hsl(var(--border))" }}
           />
         </div>
 
         {loading ? (
           <div className="flex justify-center py-20">
-            <div className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: "#6E9876", borderTopColor: "transparent" }} />
+            <div className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: "hsl(var(--muted-foreground))", borderTopColor: "transparent" }} />
           </div>
         ) : (
           <>
             {/* Desktop table */}
-            <div className="hidden md:block bg-white rounded-2xl overflow-hidden" style={{ border: "1px solid #E2D9C8" }}>
+            <div className="hidden md:block bg-card rounded-2xl overflow-hidden" style={{ border: "1px solid hsl(var(--border))" }}>
               <table className="w-full text-left" style={{ fontSize: 14 }}>
                 <thead>
-                  <tr style={{ backgroundColor: "#1C3C2C", color: "#fff" }}>
+                  <tr style={{ backgroundColor: "hsl(var(--primary))", color: "hsl(var(--primary-foreground))" }}>
                     {[
                       { label: "Nome", key: "name" as SortKey },
                       { label: "E-mail", key: null },
@@ -240,13 +240,13 @@ const AdminPage = () => {
                       <tr
                         key={a.id}
                         className="cursor-pointer transition-colors"
-                        style={{ borderBottom: "1px solid #E2D9C8" }}
+                        style={{ borderBottom: "1px solid hsl(var(--border))" }}
                         onClick={() => setSelectedAluna(a)}
-                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(182,208,190,0.2)")}
+                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "hsl(var(--secondary) / 0.2)")}
                         onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "")}
                       >
-                        <td className="px-4 py-3 font-medium" style={{ color: "#1C3C2C" }}>{a.name || "-"}</td>
-                        <td className="px-4 py-3" style={{ color: "#4a5759" }}>{a.email || "-"}</td>
+                        <td className="px-4 py-3 font-medium" style={{ color: "hsl(var(--primary))" }}>{a.name || "-"}</td>
+                        <td className="px-4 py-3" style={{ color: "hsl(var(--foreground))" }}>{a.email || "-"}</td>
                         <td className="px-4 py-3">
                           {a.instagram_handle ? (
                             <a
@@ -254,20 +254,20 @@ const AdminPage = () => {
                               target="_blank"
                               rel="noopener noreferrer"
                               className="hover:underline"
-                              style={{ color: "#3A5C46" }}
+                              style={{ color: "hsl(var(--primary))" }}
                               onClick={(e) => e.stopPropagation()}
                             >
                               @{a.instagram_handle.replace("@", "")}
                             </a>
                           ) : "-"}
                         </td>
-                        <td className="px-4 py-3" style={{ color: "#4a5759" }}>{a.niche || "-"}</td>
+                        <td className="px-4 py-3" style={{ color: "hsl(var(--foreground))" }}>{a.niche || "-"}</td>
                         <td className="px-4 py-3">
                           <span
                             className="px-2 py-0.5 rounded-full text-xs font-medium"
                             style={{
-                              backgroundColor: a.subscription_status === "active" ? "#B6D0BE" : "#E2D9C8",
-                              color: a.subscription_status === "active" ? "#1C3C2C" : "#7A5535",
+                              backgroundColor: a.subscription_status === "active" ? "hsl(var(--secondary))" : "hsl(var(--muted))",
+                              color: a.subscription_status === "active" ? "hsl(var(--primary))" : "hsl(var(--primary))",
                             }}
                           >
                             {a.subscription_plan || "Sem plano"}
@@ -276,20 +276,20 @@ const AdminPage = () => {
                         <td className="px-4 py-3 text-center">{a.projects.length}</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
-                            <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ backgroundColor: "rgba(182,208,190,0.3)" }}>
-                              <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "linear-gradient(90deg, #6E9876, #C6A86C)" }} />
+                            <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ backgroundColor: "hsl(var(--secondary) / 0.3)" }}>
+                              <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "var(--gradient-progress)" }} />
                             </div>
-                            <span className="text-xs font-medium" style={{ color: "#3A5C46", minWidth: 32 }}>{pct}%</span>
+                            <span className="text-xs font-medium" style={{ color: "hsl(var(--primary))", minWidth: 32 }}>{pct}%</span>
                           </div>
                         </td>
-                        <td className="px-4 py-3" style={{ color: "#4a5759" }}>
+                        <td className="px-4 py-3" style={{ color: "hsl(var(--foreground))" }}>
                           {new Date(a.created_at).toLocaleDateString("pt-BR")}
                         </td>
                       </tr>
                     );
                   })}
                   {filtered.length === 0 && (
-                    <tr><td colSpan={8} className="text-center py-10" style={{ color: "#B6D0BE" }}>Nenhuma aluna encontrada.</td></tr>
+                    <tr><td colSpan={8} className="text-center py-10" style={{ color: "hsl(var(--muted-foreground))" }}>Nenhuma aluna encontrada.</td></tr>
                   )}
                 </tbody>
               </table>
@@ -302,30 +302,30 @@ const AdminPage = () => {
                 return (
                   <div
                     key={a.id}
-                    className="bg-white rounded-2xl p-4 cursor-pointer"
-                    style={{ border: "1px solid #E2D9C8" }}
+                    className="bg-card rounded-2xl p-4 cursor-pointer"
+                    style={{ border: "1px solid hsl(var(--border))" }}
                     onClick={() => setSelectedAluna(a)}
                   >
                     <div className="flex items-center justify-between mb-2">
-                      <p className="font-medium" style={{ color: "#1C3C2C", fontSize: 15 }}>{a.name || "-"}</p>
+                      <p className="font-medium" style={{ color: "hsl(var(--primary))", fontSize: 15 }}>{a.name || "-"}</p>
                       <span
                         className="px-2 py-0.5 rounded-full text-xs font-medium"
                         style={{
-                          backgroundColor: a.subscription_status === "active" ? "#B6D0BE" : "#E2D9C8",
-                          color: a.subscription_status === "active" ? "#1C3C2C" : "#7A5535",
+                          backgroundColor: a.subscription_status === "active" ? "hsl(var(--secondary))" : "hsl(var(--muted))",
+                          color: a.subscription_status === "active" ? "hsl(var(--primary))" : "hsl(var(--primary))",
                         }}
                       >
                         {a.subscription_plan || "Sem plano"}
                       </span>
                     </div>
-                    <p style={{ fontSize: 13, color: "#6E9876" }}>{a.email}</p>
+                    <p style={{ fontSize: 13, color: "hsl(var(--muted-foreground))" }}>{a.email}</p>
                     <div className="flex items-center gap-2 mt-2">
-                      <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ backgroundColor: "rgba(182,208,190,0.3)" }}>
-                        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "linear-gradient(90deg, #6E9876, #C6A86C)" }} />
+                      <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ backgroundColor: "hsl(var(--secondary) / 0.3)" }}>
+                        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "var(--gradient-progress)" }} />
                       </div>
-                      <span className="text-xs font-medium" style={{ color: "#3A5C46" }}>{pct}%</span>
+                      <span className="text-xs font-medium" style={{ color: "hsl(var(--primary))" }}>{pct}%</span>
                     </div>
-                    <div className="flex items-center gap-4 mt-2" style={{ fontSize: 12, color: "#B6D0BE" }}>
+                    <div className="flex items-center gap-4 mt-2" style={{ fontSize: 12, color: "hsl(var(--muted-foreground))" }}>
                       <span>{a.projects.length} projeto{a.projects.length !== 1 ? "s" : ""}</span>
                       <span>{new Date(a.created_at).toLocaleDateString("pt-BR")}</span>
                     </div>
@@ -340,27 +340,27 @@ const AdminPage = () => {
       {/* Detail drawer */}
       {selectedAluna && (
         <div className="fixed inset-0 z-50 flex justify-end">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setSelectedAluna(null)} />
+          <div className="absolute inset-0 bg-wine-dark/40" onClick={() => setSelectedAluna(null)} />
           <div
             className="relative w-full max-w-md h-full overflow-y-auto animate-fade-in"
-            style={{ backgroundColor: "#F5F1E9" }}
+            style={{ backgroundColor: "hsl(var(--background))" }}
           >
-            <div className="sticky top-0 z-10 flex items-center justify-between p-5" style={{ backgroundColor: "#1C3C2C" }}>
-              <h2 className="font-display text-white" style={{ fontSize: 20 }}>{selectedAluna.name || "Sem nome"}</h2>
+            <div className="sticky top-0 z-10 flex items-center justify-between p-5" style={{ backgroundColor: "hsl(var(--primary))" }}>
+              <h2 className="font-display text-primary-foreground" style={{ fontSize: 20 }}>{selectedAluna.name || "Sem nome"}</h2>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setEditAluna(selectedAluna)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white transition-opacity hover:opacity-90"
-                  style={{ backgroundColor: "#6E9876" }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                  style={{ backgroundColor: "hsl(var(--primary))" }}
                 >
                   <Pencil size={14} /> Editar
                 </button>
-                <button onClick={() => setSelectedAluna(null)} className="text-white hover:opacity-80"><X size={20} /></button>
+                <button onClick={() => setSelectedAluna(null)} className="text-primary-foreground hover:opacity-80"><X size={20} /></button>
               </div>
             </div>
             <div className="p-5 space-y-5">
               {/* Info */}
-              <div className="bg-white rounded-2xl p-5 space-y-3" style={{ border: "1px solid #E2D9C8" }}>
+              <div className="bg-card rounded-2xl p-5 space-y-3" style={{ border: "1px solid hsl(var(--border))" }}>
                 <Info label="E-mail" value={selectedAluna.email} />
                 <Info label="Telefone" value={selectedAluna.phone} />
                 <Info label="Instagram" value={selectedAluna.instagram_handle ? `@${selectedAluna.instagram_handle.replace("@", "")}` : null} link={selectedAluna.instagram_handle ? `https://instagram.com/${selectedAluna.instagram_handle.replace("@", "")}` : undefined} />
@@ -371,18 +371,18 @@ const AdminPage = () => {
               </div>
 
               {/* Projects */}
-              <div className="bg-white rounded-2xl p-5" style={{ border: "1px solid #E2D9C8" }}>
-                <h3 className="font-display mb-3" style={{ fontSize: 16, color: "#1C3C2C" }}>
+              <div className="bg-card rounded-2xl p-5" style={{ border: "1px solid hsl(var(--border))" }}>
+                <h3 className="font-display mb-3" style={{ fontSize: 16, color: "hsl(var(--primary))" }}>
                   Projetos ({selectedAluna.projects.length})
                 </h3>
                 {selectedAluna.projects.length === 0 ? (
-                  <p style={{ fontSize: 13, color: "#B6D0BE" }}>Nenhum projeto criado.</p>
+                  <p style={{ fontSize: 13, color: "hsl(var(--muted-foreground))" }}>Nenhum projeto criado.</p>
                 ) : (
                   <div className="space-y-2">
                     {selectedAluna.projects.map((pr) => (
-                      <div key={pr.id} className="flex items-center justify-between py-1.5" style={{ borderBottom: "1px solid #E2D9C8" }}>
-                        <span style={{ fontSize: 14, color: "#1C3C2C" }}>{pr.name}</span>
-                        <span style={{ fontSize: 12, color: "#B6D0BE" }}>
+                      <div key={pr.id} className="flex items-center justify-between py-1.5" style={{ borderBottom: "1px solid hsl(var(--border))" }}>
+                        <span style={{ fontSize: 14, color: "hsl(var(--primary))" }}>{pr.name}</span>
+                        <span style={{ fontSize: 12, color: "hsl(var(--muted-foreground))" }}>
                           {pr.created_at ? new Date(pr.created_at).toLocaleDateString("pt-BR") : ""}
                         </span>
                       </div>
@@ -392,8 +392,8 @@ const AdminPage = () => {
               </div>
 
               {/* Agent progress */}
-              <div className="bg-white rounded-2xl p-5" style={{ border: "1px solid #E2D9C8" }}>
-                <h3 className="font-display mb-3" style={{ fontSize: 16, color: "#1C3C2C" }}>
+              <div className="bg-card rounded-2xl p-5" style={{ border: "1px solid hsl(var(--border))" }}>
+                <h3 className="font-display mb-3" style={{ fontSize: 16, color: "hsl(var(--primary))" }}>
                   Progresso por agente ({selectedAluna.progress.filter((p) => p.completed).length}/{TOTAL_AGENTS})
                 </h3>
                 <div className="grid grid-cols-2 gap-1">
@@ -403,7 +403,7 @@ const AdminPage = () => {
                     return (
                       <div key={ag.id} className="flex items-center gap-1.5 py-0.5" style={{ fontSize: 13 }}>
                         <span>{done ? "✓" : started ? "⏳" : "○"}</span>
-                        <span style={{ color: done ? "#3A5C46" : "#B6D0BE" }}>{ag.name}</span>
+                        <span style={{ color: done ? "hsl(var(--primary))" : "hsl(var(--muted-foreground))" }}>{ag.name}</span>
                       </div>
                     );
                   })}
@@ -441,13 +441,13 @@ const AdminPage = () => {
 function Info({ label, value, link }: { label: string; value: string | null; link?: string }) {
   return (
     <div>
-      <span className="text-xs uppercase tracking-widest" style={{ color: "#6E9876" }}>{label}</span>
+      <span className="text-xs uppercase tracking-widest" style={{ color: "hsl(var(--muted-foreground))" }}>{label}</span>
       {link ? (
-        <a href={link} target="_blank" rel="noopener noreferrer" className="block hover:underline" style={{ fontSize: 15, color: "#3A5C46" }}>
+        <a href={link} target="_blank" rel="noopener noreferrer" className="block hover:underline" style={{ fontSize: 15, color: "hsl(var(--primary))" }}>
           {value}
         </a>
       ) : (
-        <p style={{ fontSize: 15, color: value ? "#1C3C2C" : "#B6D0BE" }}>{value || "Não preenchido"}</p>
+        <p style={{ fontSize: 15, color: value ? "hsl(var(--primary))" : "hsl(var(--muted-foreground))" }}>{value || "Não preenchido"}</p>
       )}
     </div>
   );

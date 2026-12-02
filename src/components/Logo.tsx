@@ -4,12 +4,12 @@ interface LogoProps {
 }
 
 const Logo = ({ size = 48, light = false }: LogoProps) => {
-  const src = light ? "/prospera-logo-escuro.png" : "/prospera-logo-claro.png";
+  const src = light ? "/talento-logo-escuro.svg" : "/talento-logo-claro.svg";
 
   return (
     <img
       src={src}
-      alt="Logotipo Prospera"
+      alt="Logotipo Talento"
       style={{ height: size, width: "auto" }}
       className="object-contain"
     />

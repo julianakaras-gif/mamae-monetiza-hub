@@ -225,7 +225,7 @@ export const TRILHAS: Record<TrilhaId, TrilhaDef> = {
     nome: "Afiliação",
     objetivo: "Sua primeira comissão vendendo o produto de outra pessoa.",
     descricao: "Você não cria nada. Escolhe um produto bom, recebe seu link e divulga pra quem tem o problema que aquele produto resolve.",
-    cor: "#3A5C46",
+    cor: "hsl(var(--primary))",
     emoji: "🤝",
     passos: [
       { ordem: 1, agentId: "bia", oque: "Escolhe o produto, guia o cadastro, entrega o link e monta seu kit de divulgação" },
@@ -251,7 +251,7 @@ export const TRILHAS: Record<TrilhaId, TrilhaDef> = {
     nome: "UGC",
     objetivo: "Seu primeiro trabalho pago gravando vídeos caseiros pra marcas.",
     descricao: "Você grava vídeos curtos de produto com o celular, em casa. Não precisa de seguidores, não precisa mostrar o rosto se não quiser. Quem paga é a marca, não o público.",
-    cor: "#C6A86C",
+    cor: "hsl(var(--primary))",
     emoji: "🎥",
     passos: [
       { ordem: 1, agentId: "manu", oque: "Define seu nicho de produtos e sua tabela de preços" },
@@ -275,7 +275,7 @@ export const TRILHAS: Record<TrilhaId, TrilhaDef> = {
     nome: "Produto Próprio",
     objetivo: "Sua primeira venda de um produto criado por você.",
     descricao: "Você transforma o que já sabe em e-book, curso, planner ou consultoria. É a trilha que dá mais trabalho no começo e mais liberdade depois.",
-    cor: "#1C3C2C",
+    cor: "hsl(var(--primary))",
     emoji: "📦",
     passos: [
       { ordem: 1, agentId: "clara", oque: "Descobre qual negócio está escondido na sua história e nos seus talentos", textoAntes: "Já sabe o que quer vender? Pula a Clara e vai direto pra Aya." },
@@ -314,7 +314,7 @@ export const TRILHAS: Record<TrilhaId, TrilhaDef> = {
     nome: "Canal Dark",
     objetivo: "Sua primeira monetização de um canal sem aparecer.",
     descricao: "Canal sem rosto e sem voz sua, com vídeos gerados por IA. Pode ser YouTube, Shorts, TikTok ou Reels. O dinheiro começa por comissão de afiliada dentro dos vídeos, porque o programa da plataforma leva meses e depende de requisitos que não estão na sua mão.",
-    cor: "#4a5759",
+    cor: "hsl(var(--primary))",
     emoji: "🌙",
     passos: [
       { ordem: 1, agentId: "bill", oque: "Monta o canal: escolhe a plataforma, o nicho, o nome e a identidade", textoAntes: "Escolha UMA plataforma. Canal em dois lugares ao mesmo tempo, no começo, não dá conta." },
@@ -334,7 +334,7 @@ export const SERENA = {
   id: "serena",
   name: "Serena",
   role: "Desbloqueadora de Potencial",
-  color: "#6E9876",
+  color: "hsl(var(--primary))",
   welcome: "Olá! Eu sou a Serena 💛\n\nEstou aqui para quando a jornada parecer pesada demais. Síndrome do impostor, medo de falhar, bloqueio criativo, sobrecarga emocional: traga pra cá. Juntas a gente desbloqueia o que está te impedindo de avançar.\n\n**O que você está sentindo agora?**",
 };
 

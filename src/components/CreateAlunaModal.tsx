@@ -101,47 +101,47 @@ export default function CreateAlunaModal({ open, onClose, onSuccess }: Props) {
     onClose();
   }
 
-  const inputStyle = "w-full px-3 py-2.5 rounded-xl bg-white text-sm focus:outline-none focus:ring-2 focus:ring-ring";
-  const borderStyle = { border: "1px solid #E2D9C8" };
-  const errorBorder = { border: "1px solid #ef4444" };
+  const inputStyle = "w-full px-3 py-2.5 rounded-xl bg-card text-sm focus:outline-none focus:ring-2 focus:ring-ring";
+  const borderStyle = { border: "1px solid hsl(var(--border))" };
+  const errorBorder = { border: "1px solid hsl(var(--destructive))" };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="absolute inset-0 bg-black/40" onClick={handleClose} />
+      <div className="absolute inset-0 bg-wine-dark/40" onClick={handleClose} />
       <div
         className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl animate-fade-in"
-        style={{ backgroundColor: "#F5F1E9" }}
+        style={{ backgroundColor: "hsl(var(--background))" }}
       >
         {/* Header */}
-        <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 rounded-t-2xl" style={{ backgroundColor: "#1C3C2C" }}>
-          <h2 className="font-display text-white" style={{ fontSize: 20 }}>Nova aluna</h2>
-          <button onClick={handleClose} className="text-white hover:opacity-80"><X size={20} /></button>
+        <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 rounded-t-2xl" style={{ backgroundColor: "hsl(var(--primary))" }}>
+          <h2 className="font-display text-primary-foreground" style={{ fontSize: 20 }}>Nova aluna</h2>
+          <button onClick={handleClose} className="text-primary-foreground hover:opacity-80"><X size={20} /></button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
-            <div className="p-3 rounded-xl text-sm" style={{ backgroundColor: "#fef2f2", color: "#dc2626", border: "1px solid #fecaca" }}>
+            <div className="p-3 rounded-xl text-sm" style={{ backgroundColor: "hsl(var(--muted))", color: "hsl(var(--destructive))", border: "1px solid hsl(var(--border))" }}>
               {error}
             </div>
           )}
 
           {/* Nome */}
           <div>
-            <label className="text-xs uppercase tracking-widest mb-1 block" style={{ color: "#6E9876" }}>Nome completo *</label>
+            <label className="text-xs uppercase tracking-widest mb-1 block" style={{ color: "hsl(var(--muted-foreground))" }}>Nome completo *</label>
             <input value={fullName} onChange={(e) => setFullName(e.target.value)} className={inputStyle} style={fieldErrors.fullName ? errorBorder : borderStyle} placeholder="Maria da Silva" />
-            {fieldErrors.fullName && <p className="text-xs mt-1" style={{ color: "#ef4444" }}>{fieldErrors.fullName}</p>}
+            {fieldErrors.fullName && <p className="text-xs mt-1" style={{ color: "hsl(var(--destructive))" }}>{fieldErrors.fullName}</p>}
           </div>
 
           {/* Email */}
           <div>
-            <label className="text-xs uppercase tracking-widest mb-1 block" style={{ color: "#6E9876" }}>E-mail *</label>
+            <label className="text-xs uppercase tracking-widest mb-1 block" style={{ color: "hsl(var(--muted-foreground))" }}>E-mail *</label>
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputStyle} style={fieldErrors.email ? errorBorder : borderStyle} placeholder="aluna@email.com" />
-            {fieldErrors.email && <p className="text-xs mt-1" style={{ color: "#ef4444" }}>{fieldErrors.email}</p>}
+            {fieldErrors.email && <p className="text-xs mt-1" style={{ color: "hsl(var(--destructive))" }}>{fieldErrors.email}</p>}
           </div>
 
           {/* Senha */}
           <div>
-            <label className="text-xs uppercase tracking-widest mb-1 block" style={{ color: "#6E9876" }}>Senha temporária *</label>
+            <label className="text-xs uppercase tracking-widest mb-1 block" style={{ color: "hsl(var(--muted-foreground))" }}>Senha temporária *</label>
             <div className="flex gap-2">
               <div className="relative flex-1">
                 <input
@@ -152,7 +152,7 @@ export default function CreateAlunaModal({ open, onClose, onSuccess }: Props) {
                   style={fieldErrors.password ? errorBorder : borderStyle}
                   placeholder="Mínimo 8 caracteres"
                 />
-                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2" style={{ color: "#B6D0BE" }}>
+                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2" style={{ color: "hsl(var(--muted-foreground))" }}>
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
@@ -160,38 +160,38 @@ export default function CreateAlunaModal({ open, onClose, onSuccess }: Props) {
                 type="button"
                 onClick={() => { setPassword(gerarSenha()); setShowPassword(true); }}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap"
-                style={{ backgroundColor: "#B6D0BE", color: "#1C3C2C" }}
+                style={{ backgroundColor: "hsl(var(--secondary))", color: "hsl(var(--primary))" }}
               >
                 <RefreshCw size={14} /> Gerar
               </button>
             </div>
-            {fieldErrors.password && <p className="text-xs mt-1" style={{ color: "#ef4444" }}>{fieldErrors.password}</p>}
-            <p className="text-xs mt-1.5" style={{ color: "#B6D0BE" }}>
+            {fieldErrors.password && <p className="text-xs mt-1" style={{ color: "hsl(var(--destructive))" }}>{fieldErrors.password}</p>}
+            <p className="text-xs mt-1.5" style={{ color: "hsl(var(--muted-foreground))" }}>
               A aluna poderá trocar a senha ao entrar pela primeira vez em Configurações &gt; Segurança.
             </p>
           </div>
 
           {/* Telefone */}
           <div>
-            <label className="text-xs uppercase tracking-widest mb-1 block" style={{ color: "#6E9876" }}>Telefone (WhatsApp)</label>
+            <label className="text-xs uppercase tracking-widest mb-1 block" style={{ color: "hsl(var(--muted-foreground))" }}>Telefone (WhatsApp)</label>
             <input value={phone} onChange={(e) => setPhone(e.target.value)} className={inputStyle} style={borderStyle} placeholder="(11) 99999-9999" />
           </div>
 
           {/* Nicho */}
           <div>
-            <label className="text-xs uppercase tracking-widest mb-1 block" style={{ color: "#6E9876" }}>Nicho</label>
+            <label className="text-xs uppercase tracking-widest mb-1 block" style={{ color: "hsl(var(--muted-foreground))" }}>Nicho</label>
             <input value={niche} onChange={(e) => setNiche(e.target.value)} className={inputStyle} style={borderStyle} placeholder="Ex: maternidade, finanças, artesanato..." />
           </div>
 
           {/* Instagram */}
           <div>
-            <label className="text-xs uppercase tracking-widest mb-1 block" style={{ color: "#6E9876" }}>Instagram</label>
+            <label className="text-xs uppercase tracking-widest mb-1 block" style={{ color: "hsl(var(--muted-foreground))" }}>Instagram</label>
             <input value={instagram} onChange={(e) => setInstagram(e.target.value)} className={inputStyle} style={borderStyle} placeholder="@handle" />
           </div>
 
           {/* Plano */}
           <div>
-            <label className="text-xs uppercase tracking-widest mb-1 block" style={{ color: "#6E9876" }}>Plano *</label>
+            <label className="text-xs uppercase tracking-widest mb-1 block" style={{ color: "hsl(var(--muted-foreground))" }}>Plano *</label>
             <select value={plan} onChange={(e) => setPlan(e.target.value)} className={inputStyle} style={borderStyle}>
               <option value="mensal">Mensal</option>
               <option value="anual">Anual</option>
@@ -201,14 +201,14 @@ export default function CreateAlunaModal({ open, onClose, onSuccess }: Props) {
 
           {/* Buttons */}
           <div className="flex gap-3 pt-2">
-            <button type="button" onClick={handleClose} className="flex-1 py-2.5 rounded-xl text-sm font-medium" style={{ border: "1px solid #E2D9C8", color: "#4a5759" }}>
+            <button type="button" onClick={handleClose} className="flex-1 py-2.5 rounded-xl text-sm font-medium" style={{ border: "1px solid hsl(var(--border))", color: "hsl(var(--foreground))" }}>
               Cancelar
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 py-2.5 rounded-xl text-sm font-medium text-white flex items-center justify-center gap-2 disabled:opacity-60"
-              style={{ backgroundColor: "#1C3C2C" }}
+              className="flex-1 py-2.5 rounded-xl text-sm font-medium text-primary-foreground flex items-center justify-center gap-2 disabled:opacity-60"
+              style={{ backgroundColor: "hsl(var(--primary))" }}
             >
               {loading ? <><Loader2 size={16} className="animate-spin" /> Criando...</> : "Criar conta"}
             </button>

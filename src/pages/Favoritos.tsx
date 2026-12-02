@@ -41,7 +41,7 @@ const Favoritos = () => {
             <AgentCard
               key={agent.id}
               agent={agent}
-              color="#3A5C46"
+              color="hsl(var(--primary))"
               status={getAgentStatus(agent.id)}
               isFavorite={true}
               onToggleFavorite={toggleFavorite}

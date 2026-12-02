@@ -18,7 +18,7 @@ const BottomNav = () => {
     <nav
       className="fixed bottom-0 left-0 right-0 z-50 md:hidden flex items-center justify-around border-t"
       style={{
-        backgroundColor: "#1C3C2C",
+        backgroundColor: "hsl(var(--primary))",
         paddingBottom: "env(safe-area-inset-bottom)",
       }}
     >
@@ -29,9 +29,9 @@ const BottomNav = () => {
             key={item.path}
             to={item.path}
             className={`flex flex-col items-center gap-1 py-2.5 px-4 rounded-xl text-xs font-medium transition-colors ${
-              isActive ? "bg-[rgba(255,255,255,0.15)]" : ""
+              isActive ? "bg-primary-foreground/15" : ""
             }`}
-            style={{ color: isActive ? "#C6A86C" : "rgba(255,255,255,0.7)" }}
+            style={{ color: isActive ? "hsl(var(--primary-foreground))" : "hsl(var(--primary-foreground) / 0.8)" }}
           >
             <item.icon size={20} />
             <span>{item.title}</span>
@@ -41,10 +41,10 @@ const BottomNav = () => {
       <NavLink
         to={`/chat/${SERENA.id}`}
         className={`flex flex-col items-center gap-1 py-2.5 px-4 rounded-xl text-xs font-medium transition-colors ${
-          location.pathname === `/chat/${SERENA.id}` ? "bg-[rgba(255,255,255,0.15)]" : ""
+          location.pathname === `/chat/${SERENA.id}` ? "bg-primary-foreground/15" : ""
         }`}
         style={{
-          color: location.pathname === `/chat/${SERENA.id}` ? "#C6A86C" : "rgba(255,255,255,0.7)",
+          color: location.pathname === `/chat/${SERENA.id}` ? "hsl(var(--primary-foreground))" : "hsl(var(--primary-foreground) / 0.8)",
         }}
       >
         <span className="text-lg leading-none">🧘‍♀️</span>

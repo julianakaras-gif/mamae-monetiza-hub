@@ -130,9 +130,9 @@ const ResetPassword = () => {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-6 animate-fade-in">
       <Helmet>
-        <title>Redefinir senha | Prospera</title>
-        <meta name="description" content="Crie uma nova senha para acessar sua conta no Prospera." />
-        <link rel="canonical" href="https://prospera-mamaemonetiza.lovable.app/reset-password" />
+        <title>Redefinir senha | Talento</title>
+        <meta name="description" content="Crie uma nova senha para acessar sua conta no Talento." />
+        <link rel="canonical" href="https://mamae-monetiza-hub.lovable.app/reset-password" />
         <meta name="robots" content="noindex" />
       </Helmet>
       <div className="w-full max-w-md bg-card rounded-3xl shadow-card p-8 lg:p-10">
@@ -168,7 +168,7 @@ const ResetPassword = () => {
                 </p>
                 <button
                   onClick={() => navigate("/login")}
-                  className="w-full py-3 rounded-pill bg-sage-dark text-white font-semibold text-sm hover:opacity-90 transition-opacity"
+                  className="w-full py-3 rounded-pill bg-sage-dark text-primary-foreground font-semibold text-sm hover:opacity-90 transition-opacity"
                 >
                   Voltar para o login
                 </button>
@@ -195,7 +195,7 @@ const ResetPassword = () => {
                 <button
                   type="submit"
                   disabled={resendLoading}
-                  className="w-full py-3.5 rounded-pill bg-sage-dark text-white font-semibold text-[15px] hover:opacity-90 transition-opacity disabled:opacity-60 flex items-center justify-center gap-2"
+                  className="w-full py-3.5 rounded-pill bg-sage-dark text-primary-foreground font-semibold text-[15px] hover:opacity-90 transition-opacity disabled:opacity-60 flex items-center justify-center gap-2"
                 >
                   {resendLoading ? (
                     <><Loader2 size={16} className="animate-spin" />Enviando...</>
@@ -290,7 +290,7 @@ const ResetPassword = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3.5 rounded-pill bg-sage-dark text-white font-semibold text-[15px] hover:opacity-90 transition-opacity disabled:opacity-60 flex items-center justify-center gap-2"
+                className="w-full py-3.5 rounded-pill bg-sage-dark text-primary-foreground font-semibold text-[15px] hover:opacity-90 transition-opacity disabled:opacity-60 flex items-center justify-center gap-2"
               >
                 {loading ? (
                   <>

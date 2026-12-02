@@ -14,7 +14,7 @@ const AcessoBloqueado = () => {
   return (
     <div
       className="min-h-screen flex items-center justify-center p-6 animate-fade-in"
-      style={{ background: "linear-gradient(160deg, #1C3C2C 0%, #0F2419 100%)" }}
+      style={{ background: "var(--gradient-auth)" }}
     >
       <div className="max-w-md w-full text-center bg-card rounded-3xl shadow-card p-10">
         <div className="flex justify-center mb-6">
@@ -26,7 +26,7 @@ const AcessoBloqueado = () => {
         </div>
 
         <h1 className="font-display text-xl text-foreground mb-3">
-          Você ainda não tem acesso ao Prospera
+          Você ainda não tem acesso ao Talento
         </h1>
 
         <p className="text-muted-foreground text-sm mb-8 leading-relaxed">

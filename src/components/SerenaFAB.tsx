@@ -101,7 +101,7 @@ const SerenaFAB = () => {
           <p className="text-xs text-muted-foreground mb-2">{SERENA.role}</p>
           <button
             onClick={() => { navigate(`/chat/${SERENA.id}`); setShowTooltip(false); }}
-            className="w-full text-xs font-semibold py-1.5 rounded-lg text-white bg-sage-mid"
+            className="w-full text-xs font-semibold py-1.5 rounded-lg text-primary-foreground bg-sage-mid"
           >
             Conversar com Serena
           </button>
@@ -112,13 +112,13 @@ const SerenaFAB = () => {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        className="rounded-full flex items-center justify-center select-none ring-4 ring-white/70"
+        className="rounded-full flex items-center justify-center select-none ring-4 ring-primary-foreground/70"
         style={{
           width: FAB_SIZE,
           height: FAB_SIZE,
           fontSize: 34,
-          background: "linear-gradient(135deg, #3A5C46, #1C3C2C)",
-          boxShadow: "0 8px 28px rgba(28, 60, 44, 0.55), 0 0 0 4px rgba(235, 199, 128, 0.35)",
+          background: "var(--gradient-serena)",
+          boxShadow: "var(--shadow-serena)",
           cursor: dragging ? "grabbing" : "grab",
           touchAction: "none",
           transition: dragging ? "none" : "transform 0.15s",
@@ -132,11 +132,11 @@ const SerenaFAB = () => {
         className="pointer-events-none mt-1.5 px-2 py-0.5 rounded-lg text-center"
         style={{
           width: FAB_SIZE,
-          fontFamily: "'Instrument Sans', sans-serif",
+          fontFamily: "'Montserrat', sans-serif",
           fontSize: 10,
           fontWeight: 600,
-          color: "#1C3C2C",
-          background: "rgba(255,255,255,0.85)",
+          color: "hsl(var(--primary))",
+          background: "hsl(var(--primary-foreground) / 0.85)",
           backdropFilter: "blur(4px)",
           lineHeight: 1.15,
         }}

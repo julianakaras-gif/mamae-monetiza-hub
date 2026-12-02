@@ -45,16 +45,16 @@ export function InstallBanner() {
   return (
     <div
       className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg"
-      style={{ backgroundColor: "#1C3C2C", color: "#F5F1E9", maxWidth: "420px", width: "90%" }}
+      style={{ backgroundColor: "hsl(var(--primary))", color: "hsl(var(--background))", maxWidth: "420px", width: "90%" }}
     >
       <span style={{ fontSize: "24px" }}>📲</span>
       <div className="flex-1">
-        <p style={{ fontWeight: 600, fontSize: "14px" }}>Instalar o Prospera</p>
+        <p style={{ fontWeight: 600, fontSize: "14px" }}>Instalar o Talento</p>
         <p style={{ fontSize: "12px", opacity: 0.8 }}>Acesse como app, sem abrir o navegador</p>
       </div>
       <button
         onClick={instalar}
-        style={{ backgroundColor: "#C6A86C", color: "#1C3C2C", borderRadius: "8px", padding: "6px 14px", fontWeight: 700, fontSize: "13px" }}
+        style={{ backgroundColor: "hsl(var(--gold))", color: "hsl(var(--foreground))", borderRadius: "8px", padding: "6px 14px", fontWeight: 700, fontSize: "13px" }}
       >
         Instalar
       </button>

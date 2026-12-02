@@ -59,7 +59,7 @@ const Chat = () => {
   const trilhaId = (activeProject as any)?.trilha as TrilhaId | undefined;
   const trilha = trilhaId ? TRILHAS[trilhaId] : undefined;
 
-  const themeColor = isSofia ? "#3A5C46" : isSerena ? SERENA.color : trilha?.cor ?? "#3A5C46";
+  const themeColor = isSofia ? "hsl(var(--primary))" : isSerena ? SERENA.color : trilha?.cor ?? "hsl(var(--primary))";
   const headerEmoji = isSofia ? "🌿" : isSerena ? "💛" : trilha?.emoji ?? "";
   const headerLabel = isSofia ? "Diagnóstico" : isSerena ? "Apoio" : trilha?.nome ?? "";
 
@@ -375,7 +375,7 @@ const Chat = () => {
           ) : (
             <div
               className="w-8 h-8 md:w-10 md:h-10 rounded-full flex items-center justify-center text-xs md:text-sm font-bold shrink-0"
-              style={{ backgroundColor: `${themeColor}15`, color: themeColor }}
+              style={{ backgroundColor: `color-mix(in srgb, ${themeColor} 8%, transparent)`, color: themeColor }}
               aria-hidden="true"
             >
               {agent.name.charAt(0)}
@@ -388,7 +388,7 @@ const Chat = () => {
               {headerLabel && (
                 <Badge
                   className="text-xs px-2 py-0 border-0 hidden sm:inline-flex"
-                  style={{ backgroundColor: `${themeColor}20`, color: themeColor }}
+                  style={{ backgroundColor: `color-mix(in srgb, ${themeColor} 13%, transparent)`, color: themeColor }}
                 >
                   {headerEmoji} {headerLabel}
                 </Badge>
@@ -440,7 +440,7 @@ const Chat = () => {
                 ) : (
                   <div
                     className="w-[36px] h-[36px] rounded-full flex items-center justify-center text-xs font-bold shrink-0 mr-2 mt-1"
-                    style={{ backgroundColor: `${themeColor}15`, color: themeColor }}
+                    style={{ backgroundColor: `color-mix(in srgb, ${themeColor} 8%, transparent)`, color: themeColor }}
                     aria-hidden="true"
                   >
                     {agent.name.charAt(0)}
@@ -448,7 +448,7 @@ const Chat = () => {
                 ))}
               <div
                 className={`max-w-[85%] md:max-w-[75%] rounded-2xl px-3.5 md:px-4 py-2.5 md:py-3 text-sm leading-relaxed ${
-                  msg.role === "user" ? "rounded-br-md text-white" : "rounded-bl-md bg-card border-l-[3px]"
+                  msg.role === "user" ? "rounded-br-md text-primary-foreground" : "rounded-bl-md bg-card border-l-[3px]"
                 }`}
                 style={
                   msg.role === "user"
@@ -472,7 +472,7 @@ const Chat = () => {
               ) : (
                 <div
                   className="w-[36px] h-[36px] rounded-full flex items-center justify-center text-xs font-bold shrink-0 mr-2 mt-1"
-                  style={{ backgroundColor: `${themeColor}15`, color: themeColor }}
+                  style={{ backgroundColor: `color-mix(in srgb, ${themeColor} 8%, transparent)`, color: themeColor }}
                   aria-hidden="true"
                 >
                   {agent.name.charAt(0)}
@@ -527,7 +527,7 @@ const Chat = () => {
             <button
               onClick={sendMessage}
               disabled={!input.trim() || isStreaming}
-              className="p-2.5 rounded-xl text-white transition-colors disabled:opacity-30"
+              className="p-2.5 rounded-xl text-primary-foreground transition-colors disabled:opacity-30"
               style={{ backgroundColor: themeColor }}
               aria-label="Enviar mensagem"
             >

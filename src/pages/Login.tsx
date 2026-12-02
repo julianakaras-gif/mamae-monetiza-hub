@@ -76,35 +76,35 @@ const Login = () => {
   };
 
   const bullets = [
-    { text: "Descubra seu negócio autêntico", color: "#C6A86C" },
-    { text: "Crie marca, produtos e conteúdo", color: "#6E9876" },
-    { text: "Monte sua máquina de vendas automatizada", color: "#B6D0BE" },
+    { text: "Descubra seu negócio autêntico", color: "hsl(var(--gold))" },
+    { text: "Crie marca, produtos e conteúdo", color: "hsl(var(--accent))" },
+    { text: "Monte sua máquina de vendas automatizada", color: "hsl(var(--secondary))" },
   ];
 
   return (
     <div className="min-h-screen flex animate-fade-in">
       <Helmet>
-        <title>Entrar | Prospera</title>
-        <meta name="description" content="Acesse sua conta Prospera e continue sua trilha com os 26 agentes de IA do Método Mamãe Monetiza." />
-        <link rel="canonical" href="https://prospera-mamaemonetiza.lovable.app/login" />
-        <meta property="og:title" content="Entrar | Prospera" />
-        <meta property="og:description" content="Acesse sua conta Prospera e continue sua trilha com os 26 agentes de IA do Método Mamãe Monetiza." />
-        <meta property="og:url" content="https://prospera-mamaemonetiza.lovable.app/login" />
+        <title>Entrar | Talento</title>
+        <meta name="description" content="Acesse sua conta Talento e continue sua trilha com os 26 agentes de IA do Método Mamãe Monetiza." />
+        <link rel="canonical" href="https://mamae-monetiza-hub.lovable.app/login" />
+        <meta property="og:title" content="Entrar | Talento" />
+        <meta property="og:description" content="Acesse sua conta Talento e continue sua trilha com os 26 agentes de IA do Método Mamãe Monetiza." />
+        <meta property="og:url" content="https://mamae-monetiza-hub.lovable.app/login" />
       </Helmet>
       {/* Left column */}
       <div
         className="hidden lg:flex lg:w-1/2 flex-col justify-center items-center p-12 relative overflow-hidden"
         style={{
-          background: "linear-gradient(160deg, #1C3C2C 0%, #0F2419 100%)",
+          background: "var(--gradient-auth)",
         }}
       >
         <div
           className="absolute -top-24 -left-24 w-72 h-72 rounded-full"
-          style={{ backgroundColor: "#C6A86C", opacity: 0.07 }}
+          style={{ backgroundColor: "hsl(var(--gold))", opacity: 0.07 }}
         />
         <div
           className="absolute -bottom-32 -right-16 w-96 h-96 rounded-full"
-          style={{ backgroundColor: "#6E9876", opacity: 0.07 }}
+          style={{ backgroundColor: "hsl(var(--primary))", opacity: 0.07 }}
         />
 
         <div className="relative z-10 max-w-md text-center">
@@ -112,11 +112,11 @@ const Login = () => {
             <Logo size={60} light />
           </div>
 
-          <h1 className="font-display text-[42px] leading-tight mb-4 text-white">
+          <h1 className="font-display text-[42px] leading-tight mb-4 text-primary-foreground">
             Seu <span className="text-4xl text-secondary">crescimento</span> começa aqui.
           </h1>
 
-          <p className="text-[15px] mb-10 max-w-[380px] mx-auto" style={{ color: "rgba(255,255,255,0.65)" }}>
+          <p className="text-[15px] mb-10 max-w-[380px] mx-auto" style={{ color: "hsl(var(--primary-foreground) / 0.65)" }}>
             O app do Método Mamãe Monetiza. 26 agentes de IA para te guiar do zero ao negócio que funciona de verdade.
           </p>
 
@@ -126,7 +126,7 @@ const Login = () => {
                 <div className="w-5 h-5 rounded-full flex items-center justify-center" style={{ color: b.color }}>
                   <Check size={14} />
                 </div>
-                <span className="text-white text-sm">{b.text}</span>
+                <span className="text-primary-foreground text-sm">{b.text}</span>
               </div>
             ))}
           </div>
@@ -213,7 +213,7 @@ const Login = () => {
               <span
                 className="w-[18px] h-[18px] rounded-md border-2 border-border bg-background flex items-center justify-center transition-colors peer-checked:bg-sage-dark peer-checked:border-sage-dark"
               >
-                {rememberMe && <Check size={12} className="text-white" strokeWidth={3} />}
+                {rememberMe && <Check size={12} className="text-primary-foreground" strokeWidth={3} />}
               </span>
               <span className="text-sm text-foreground">Manter-me conectada</span>
             </label>
@@ -221,7 +221,7 @@ const Login = () => {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3.5 rounded-pill bg-sage-dark text-white font-semibold text-[15px] hover:opacity-90 transition-opacity disabled:opacity-60 flex items-center justify-center gap-2"
+              className="w-full py-3.5 rounded-pill bg-sage-dark text-primary-foreground font-semibold text-[15px] hover:opacity-90 transition-opacity disabled:opacity-60 flex items-center justify-center gap-2"
             >
               {isLoading ? (
                 <>
@@ -229,7 +229,7 @@ const Login = () => {
                   Entrando...
                 </>
               ) : (
-                "Entrar no Prospera"
+                "Entrar no Talento"
               )}
             </button>
           </form>
@@ -246,7 +246,7 @@ const Login = () => {
       {/* Forgot password modal */}
       {forgotOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 animate-fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-wine-dark/50 animate-fade-in"
           onClick={() => !forgotLoading && setForgotOpen(false)}
         >
           <div
@@ -280,7 +280,7 @@ const Login = () => {
                 <button
                   type="button"
                   onClick={() => setForgotOpen(false)}
-                  className="w-full py-3 rounded-pill bg-sage-dark text-white font-semibold text-sm hover:opacity-90 transition-opacity"
+                  className="w-full py-3 rounded-pill bg-sage-dark text-primary-foreground font-semibold text-sm hover:opacity-90 transition-opacity"
                 >
                   Entendi
                 </button>
@@ -322,7 +322,7 @@ const Login = () => {
                   <button
                     type="submit"
                     disabled={forgotLoading}
-                    className="w-full py-3.5 rounded-pill bg-sage-dark text-white font-semibold text-[15px] hover:opacity-90 transition-opacity disabled:opacity-60 flex items-center justify-center gap-2"
+                    className="w-full py-3.5 rounded-pill bg-sage-dark text-primary-foreground font-semibold text-[15px] hover:opacity-90 transition-opacity disabled:opacity-60 flex items-center justify-center gap-2"
                   >
                     {forgotLoading ? (
                       <>

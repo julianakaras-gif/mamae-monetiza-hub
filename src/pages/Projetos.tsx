@@ -120,7 +120,7 @@ const Projetos = () => {
         <button
           onClick={handleCreate}
           disabled={!newName.trim() || creating}
-          className="px-4 py-2.5 rounded-xl bg-sage-dark text-white text-sm font-semibold flex items-center gap-2 disabled:opacity-50"
+          className="px-4 py-2.5 rounded-xl bg-sage-dark text-primary-foreground text-sm font-semibold flex items-center gap-2 disabled:opacity-50"
         >
           <Plus size={16} />
           Novo Projeto
@@ -165,14 +165,14 @@ const Projetos = () => {
                         className="h-full rounded-full transition-all"
                         style={{
                           width: `${pct}%`,
-                          background: "linear-gradient(90deg, #6E9876, #C6A86C)",
+                          background: "var(--gradient-progress)",
                         }}
                       />
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">{pct}% da trilha</p>
                   </>
                 ) : (
-                  <p className="text-xs text-amber-600">Trilha ainda não definida</p>
+                  <p className="text-xs text-primary">Trilha ainda não definida</p>
                 )}
               </button>
             );

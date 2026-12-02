@@ -119,7 +119,7 @@ const ProjectSelector = ({ open, onSelect, onClose }: ProjectSelectorProps) => {
           <button
             onClick={handleCreate}
             disabled={!newName.trim() || creating}
-            className="px-3 py-2 rounded-xl bg-sage-dark text-white text-sm font-medium disabled:opacity-50"
+            className="px-3 py-2 rounded-xl bg-sage-dark text-primary-foreground text-sm font-medium disabled:opacity-50"
           >
             <Plus size={16} />
           </button>

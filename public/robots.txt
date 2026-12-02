@@ -22,4 +22,4 @@ Disallow: /chat
 Disallow: /acesso-bloqueado
 Disallow: /reset-password
 
-Sitemap: https://prospera-mamaemonetiza.lovable.app/sitemap.xml
+Sitemap: https://mamae-monetiza-hub.lovable.app/sitemap.xml
