@@ -22,7 +22,7 @@ import {
 const Home = () => {
   const { user, profile } = useAuth();
   const { projects, activeProject, activeProjectId, setProject, createProject, loading: projectsLoading, autoCreatedProjectId, clearAutoCreated } = useProject();
-  const { progressPercent, getTrilhaProgress, getNextAgent, loading: progressLoading } = useAgentProgress();
+  const { progressPercent, getTrilhaProgress, getNextAgent, completedAgents, loading: progressLoading } = useAgentProgress();
   const { done: doneSteps, total: totalSteps } = getTrilhaProgress();
   const navigate = useNavigate();
 
@@ -113,12 +113,12 @@ const Home = () => {
 
       {/* Welcome */}
       <div className="mb-6">
-        <p className="text-xs uppercase tracking-widest" style={{ color: "hsl(var(--muted-foreground))" }}>Olá novamente</p>
+        <p className="text-xs uppercase tracking-widest" style={{ color: "hsl(var(--muted-foreground))" }}>{completedAgents.size > 0 ? "Olá novamente" : "Boas-vindas"}</p>
         <h1 className="font-display mt-1" style={{ fontSize: 32, color: "hsl(var(--primary))" }}>
           Oi, {firstName} 🌿
         </h1>
         <p className="mt-1" style={{ fontSize: 15, color: "hsl(var(--muted-foreground))" }}>
-          Bom te ver de volta. Vamos continuar de onde você parou?
+          {completedAgents.size > 0 ? "Bom te ver de volta. Vamos continuar de onde você parou?" : "Que bom ter você aqui. Vamos começar?"}
         </p>
       </div>
 

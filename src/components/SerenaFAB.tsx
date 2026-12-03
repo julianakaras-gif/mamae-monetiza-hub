@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { X } from "lucide-react";
 import { SERENA } from "@/data/agents";
+import { Button } from "@/components/ui/button";
 
 const STORAGE_KEY = "serena_fab_pos_v1";
 const FAB_SIZE = 72;
@@ -17,9 +18,9 @@ function loadPos(): { x: number; y: number } | null {
   return null;
 }
 
-function clamp(x: number, y: number) {
-  const maxX = window.innerWidth - FAB_SIZE - MARGIN;
-  const maxY = window.innerHeight - FAB_SIZE - MARGIN;
+function clamp(x: number, y: number, width = FAB_SIZE, height = FAB_SIZE + 34) {
+  const maxX = window.innerWidth - width - MARGIN;
+  const maxY = window.innerHeight - height - MARGIN;
   return {
     x: Math.min(Math.max(MARGIN, x), maxX),
     y: Math.min(Math.max(MARGIN, y), maxY),
@@ -33,9 +34,47 @@ const SerenaFAB = () => {
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number; moved: boolean } | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
+  const isChat = location.pathname.startsWith("/chat/");
+  const size = isChat ? 44 : FAB_SIZE;
+  const width = isChat ? 112 : FAB_SIZE;
+  const height = isChat ? 80 : FAB_SIZE + 34;
+  const manuallyMoved = useRef(false);
 
   // Initialize position (saved or default: right-center)
   useEffect(() => {
+    manuallyMoved.current = false;
+    if (isChat) {
+      let dock: Element | null = null;
+      const place = () => {
+        if (!dock || manuallyMoved.current) return;
+        const rect = dock.getBoundingClientRect();
+        setPos(clamp(rect.right - width - MARGIN, rect.top + 5, width, height));
+      };
+      const observer = new ResizeObserver(place);
+      const attach = () => {
+        const next = document.getElementById("serena-chat-dock");
+        if (next === dock) return;
+        observer.disconnect();
+        dock = next;
+        if (dock) observer.observe(dock);
+        place();
+      };
+      const mutations = new MutationObserver(attach);
+      mutations.observe(document.body, { childList: true, subtree: true });
+      const resize = () => {
+        if (manuallyMoved.current) setPos((p) => p ? clamp(p.x, p.y, width, height) : p);
+        else place();
+      };
+      attach();
+      window.addEventListener("resize", resize);
+      window.visualViewport?.addEventListener("resize", resize);
+      return () => {
+        observer.disconnect();
+        mutations.disconnect();
+        window.removeEventListener("resize", resize);
+        window.visualViewport?.removeEventListener("resize", resize);
+      };
+    }
     const saved = loadPos();
     if (saved) {
       setPos(clamp(saved.x, saved.y));
@@ -45,12 +84,12 @@ const SerenaFAB = () => {
     const onResize = () => setPos((p) => (p ? clamp(p.x, p.y) : p));
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, []);
+  }, [isChat, location.pathname, width, height]);
 
   if (location.pathname === "/chat/serena" || !pos) return null;
 
   const onPointerDown = (e: React.PointerEvent) => {
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = { startX: e.clientX, startY: e.clientY, origX: pos.x, origY: pos.y, moved: false };
     setDragging(true);
   };
@@ -61,7 +100,10 @@ const SerenaFAB = () => {
     const dx = e.clientX - d.startX;
     const dy = e.clientY - d.startY;
     if (!d.moved && Math.hypot(dx, dy) > 4) d.moved = true;
-    if (d.moved) setPos(clamp(d.origX + dx, d.origY + dy));
+    if (d.moved) {
+      manuallyMoved.current = true;
+      setPos(clamp(d.origX + dx, d.origY + dy, width, height));
+    }
   };
 
   const onPointerUp = (e: React.PointerEvent) => {
@@ -69,11 +111,13 @@ const SerenaFAB = () => {
     setDragging(false);
     dragRef.current = null;
     if (d?.moved) {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(pos)); } catch {}
+      if (!isChat) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(pos)); } catch {}
+      }
     } else {
       setShowTooltip((v) => !v);
     }
-    try { (e.target as HTMLElement).releasePointerCapture(e.pointerId); } catch {}
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
   };
 
   // Tooltip opens to the left if FAB is on the right half
@@ -81,42 +125,46 @@ const SerenaFAB = () => {
 
   return (
     <div
-      className="fixed z-50"
+      className="fixed z-50 flex flex-col items-center"
+      data-serena-fab
       style={{ left: pos.x, top: pos.y, touchAction: "none" }}
     >
       {showTooltip && (
         <div
           className="absolute bg-card border shadow-lg rounded-xl p-3 w-[220px] animate-fade-in"
           style={{
-            top: FAB_SIZE + 8,
+            ...(isChat ? { bottom: height + 8 } : { top: FAB_SIZE + 8 }),
             ...(tooltipOnLeft ? { right: 0 } : { left: 0 }),
           }}
         >
           <div className="flex items-center justify-between mb-1">
             <span className="font-display text-sm text-foreground">Serena</span>
-            <button onClick={() => setShowTooltip(false)} className="text-muted-foreground hover:text-foreground">
+            <Button variant="ghost" size="icon" onClick={() => setShowTooltip(false)} className="h-6 w-6 text-muted-foreground hover:text-foreground" aria-label="Fechar apoio da Serena">
               <X size={14} />
-            </button>
+            </Button>
           </div>
           <p className="text-xs text-muted-foreground mb-2">{SERENA.role}</p>
-          <button
+          <Button
             onClick={() => { navigate(`/chat/${SERENA.id}`); setShowTooltip(false); }}
             className="w-full text-xs font-semibold py-1.5 rounded-lg text-primary-foreground bg-sage-mid"
           >
             Conversar com Serena
-          </button>
+          </Button>
         </div>
       )}
 
-      <button
+      <Button
+        aria-label="Serena, Apoio Emocional & Mindset"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        className="rounded-full flex items-center justify-center select-none ring-4 ring-primary-foreground/70"
+        onPointerCancel={() => { setDragging(false); dragRef.current = null; }}
+        onClick={(e) => { if (e.detail === 0) setShowTooltip((v) => !v); }}
+        className="rounded-full p-0 flex items-center justify-center select-none ring-4 ring-primary-foreground/70"
         style={{
-          width: FAB_SIZE,
-          height: FAB_SIZE,
-          fontSize: 34,
+          width: size,
+          height: size,
+          fontSize: isChat ? 24 : 34,
           background: "var(--gradient-serena)",
           boxShadow: "var(--shadow-serena)",
           cursor: dragging ? "grabbing" : "grab",
@@ -127,11 +175,11 @@ const SerenaFAB = () => {
         title="Serena (arraste para mover)"
       >
         🧘‍♀️
-      </button>
+      </Button>
       <div
         className="pointer-events-none mt-1.5 px-2 py-0.5 rounded-lg text-center"
         style={{
-          width: FAB_SIZE,
+          width,
           fontFamily: "'Montserrat', sans-serif",
           fontSize: 10,
           fontWeight: 600,

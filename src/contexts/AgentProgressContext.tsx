@@ -15,9 +15,12 @@ export function AgentProgressProvider({ children }: { children: React.ReactNode 
   const { activeProjectId } = useProject();
   const { user } = useAuth();
   const [realtimeCompleted, setRealtimeCompleted] = useState<Set<string>>(new Set());
+  const [progressProjectId, setProgressProjectId] = useState<string | null>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
   useEffect(() => {
+    setRealtimeCompleted(new Set());
+    setProgressProjectId(activeProjectId);
     if (channelRef.current) {
       supabase.removeChannel(channelRef.current);
       channelRef.current = null;
@@ -64,7 +67,7 @@ export function AgentProgressProvider({ children }: { children: React.ReactNode 
   }, [activeProjectId, user]);
 
   return (
-    <RealtimeProgressContext.Provider value={{ realtimeCompleted }}>
+    <RealtimeProgressContext.Provider value={{ realtimeCompleted: progressProjectId === activeProjectId ? realtimeCompleted : new Set() }}>
       {children}
     </RealtimeProgressContext.Provider>
   );

@@ -424,7 +424,7 @@ const Chat = () => {
         </div>
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto px-3 md:px-4 py-4 space-y-4">
+        <div data-chat-messages className="flex-1 min-h-0 overflow-y-auto px-3 md:px-4 py-4 space-y-4">
           {messages.map((msg, i) => (
             <div
               key={i}
@@ -494,8 +494,11 @@ const Chat = () => {
           <div ref={messagesEndRef} />
         </div>
 
+        {!isSerena && <div id="serena-chat-dock" className="h-[88px] shrink-0" />}
+
         {/* Footer */}
         <div
+          data-chat-composer
           className="border-t bg-card px-3 md:px-4 py-2.5 md:py-3 shrink-0"
           style={{ paddingBottom: "max(0.625rem, env(safe-area-inset-bottom))" }}
         >

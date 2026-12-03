@@ -1,5 +1,6 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { formatAssistantOptions } from "@/lib/formatAssistantOptions";
 
 interface ChatMessageContentProps {
   content: string;
@@ -49,7 +50,7 @@ const ChatMessageContent = ({ content, role }: ChatMessageContentProps) => {
         h3: ({ children }) => <h3 className="text-sm font-bold mt-2 mb-1">{children}</h3>,
       }}
     >
-      {content}
+      {formatAssistantOptions(content)}
     </ReactMarkdown>
   );
 };

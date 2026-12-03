@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useAdmin } from "@/hooks/useAdmin";
@@ -39,10 +40,23 @@ export function useAgentProgress(overrideTrilhaId?: TrilhaId) {
   const { activeProject, activeProjectId } = useProject();
   const { realtimeCompleted } = useRealtimeProgress();
 
-  const [completedAgents, setCompletedAgents] = useState<Set<string>>(new Set());
-  const [skippedAgents, setSkippedAgents] = useState<Set<string>>(new Set());
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const progressKey = ["agent-progress", user?.id, activeProjectId];
+  const { data: progressRows = [], isLoading: loading } = useQuery({
+    queryKey: progressKey,
+    enabled: !!user && !!activeProjectId,
+    queryFn: async () => {
+      if (!user || !activeProjectId) return [];
+      const { data, error } = await supabase.from("user_progress")
+        .select("agent_id, completed, skipped")
+        .eq("user_id", user.id).eq("project_id", activeProjectId);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const completedAgents = useMemo(() => new Set(progressRows.filter((r) => r.completed).map((r) => r.agent_id)), [progressRows]);
+  const skippedAgents = useMemo(() => new Set(progressRows.filter((r) => r.skipped).map((r) => r.agent_id)), [progressRows]);
 
   const trilhaId = overrideTrilhaId ?? ((activeProject as any)?.trilha as TrilhaId | undefined);
   const trilha = trilhaId ? TRILHAS[trilhaId] : undefined;
@@ -50,31 +64,16 @@ export function useAgentProgress(overrideTrilhaId?: TrilhaId) {
 
   const fetchData = useCallback(async () => {
     if (!user) return;
-    setLoading(true);
-
-    let progressQuery = supabase
-      .from("user_progress")
-      .select("agent_id, completed, skipped")
-      .eq("user_id", user.id);
-
-    if (activeProjectId) {
-      progressQuery = progressQuery.eq("project_id", activeProjectId);
-    }
-
-    const [progressRes, favRes] = await Promise.all([
-      progressQuery,
+    const [, favRes] = await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["agent-progress", user.id, activeProjectId] }),
       supabase
         .from("user_favorites")
         .select("agent_id")
         .eq("user_id", user.id),
     ]);
 
-    const rows = progressRes.data ?? [];
-    setCompletedAgents(new Set(rows.filter((r) => r.completed).map((r) => r.agent_id)));
-    setSkippedAgents(new Set(rows.filter((r) => r.skipped).map((r) => r.agent_id)));
     setFavorites(new Set((favRes.data ?? []).map((r) => r.agent_id)));
-    setLoading(false);
-  }, [user, activeProjectId]);
+  }, [user, activeProjectId, queryClient]);
 
   useEffect(() => {
     fetchData();
@@ -167,7 +166,7 @@ export function useAgentProgress(overrideTrilhaId?: TrilhaId) {
       },
       { onConflict: "user_id,agent_id,project_id" }
     );
-    setSkippedAgents((prev) => new Set(prev).add(agentId));
+    await queryClient.invalidateQueries({ queryKey: progressKey });
   }
 
   return {
