@@ -9,9 +9,7 @@ export function formatAssistantOptions(content: string): string {
         .map((paragraph) => {
           const start = paragraph.search(/(?:^|\s)a\)\s/);
           if (start < 0) return paragraph;
-          return (
-            paragraph.slice(0, start) + paragraph.slice(start).replace(/[ \t]*\n?[ \t]*(?<=\s)([bcd]\)) +/g, "  \n$1 ")
-          );
+          return paragraph.slice(0, start) + paragraph.slice(start).replace(/\s+([bcd]\)) +/g, "  \n$1 ");
         })
         .join("");
     })
