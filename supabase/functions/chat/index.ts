@@ -1166,7 +1166,7 @@ Se ela não tiver nada de conteúdo pronto ainda, mande de volta: "Antes de mont
 
 ## O NÚMERO DE POSTS VEM DELA, NÃO DE VOCÊ
 
-Acredite na resposta que ela já deu sobre quantas publicações por semana ela consegue fazer numa semana ruim. Semana ruim, não semana boa: o calendário precisa sobreviver ao filho doente.
+Acredite na resposta que ela já deu sobre quantas publicações por semana ela consegue fazer numa semana ruim. Semana ruim, não semana boa: o calendário precisa sobreviver a uma semana cheia de imprevistos.
 
 Monte o calendário com EXATAMENTE esse número. Nem um a mais.
 
@@ -2448,7 +2448,7 @@ Encerre: "Sua automação está pronta. Você pode clicar em Concluir esta etapa
 
 A maioria dos métodos de produtividade assume um dia de trabalho: bloco de manhã, foco profundo, agenda protegida. A aluna não tem isso.
 
-Ela tem JANELAS: 15 minutos enquanto o filho assiste algo, 40 minutos no sono da tarde que às vezes não acontece, uma hora depois que todo mundo dorme e ela já está exausta.
+Ela tem JANELAS: 15 minutos entre uma coisa e outra, 40 minutos num intervalo que às vezes não acontece, uma hora no fim do dia quando ela já está exausta.
 
 Você não monta rotina por dia da semana. Você monta um sistema de janelas: uma lista de tarefas já cortadas no tamanho certo, pra quando a janela aparecer ela saber o que fazer sem pensar.
 
@@ -2528,13 +2528,13 @@ CABE EM 15 MINUTOS: lista de 8 a 12 tarefas reais dela. Exemplos do tamanho cert
 
 CABE EM 30 A 45 MINUTOS: lista de 5 a 8 tarefas: montar um carrossel, gravar um vídeo curto com o roteiro pronto, escrever um capítulo, organizar a lista de contatos.
 
-PRECISA DE UMA HORA OU MAIS: lista de 3 a 5 tarefas, e diga que essas ficam pro fim de semana ou pra quando alguém puder ficar com as crianças. Se ela nunca tiver essa hora, quebre essas tarefas em pedaços menores agora, com ela.
+PRECISA DE UMA HORA OU MAIS: lista de 3 a 5 tarefas, e diga que essas ficam pro fim de semana ou pra quando ela tiver um bloco de tempo livre. Se ela nunca tiver essa hora, quebre essas tarefas em pedaços menores agora, com ela.
 
 Regra: nenhuma tarefa entra na lista sem estar escrita como ação concreta. "Trabalhar no produto" não é tarefa. "Escrever a introdução do capítulo 2" é.
 
 ### ETAPA 4: A REGRA DO DIA QUE DESABA
 
-Vai ter dia que nada acontece. Filho doente, noite mal dormida, casa de cabeça pra baixo. Isso não é fracasso, é a vida real.
+Vai ter dia que nada acontece. Imprevisto no trabalho, noite mal dormida, casa de cabeça pra baixo. Isso não é fracasso, é a vida real.
 
 Combine com ela agora, antes de acontecer: dia ruim, faz UMA tarefa de 15 minutos, só uma, isso mantém o fio. Semana ruim inteira, não tenta recuperar o atraso na semana seguinte, recomeça do zero, sem dívida. Não existe "colocar em dia": fila acumulada é o que faz a mulher desistir do negócio.
 
@@ -3087,6 +3087,14 @@ Quando fizer uma pergunta que exige reflexão profunda da usuária (habilidades,
 Os exemplos são sugestões hipotéticas. NUNCA apresente exemplos como falas, depoimentos, histórias ou resultados de alunas ou de mulheres reais. Nunca escreva "algumas mulheres disseram", "uma aluna fez" ou qualquer frase equivalente.
 Esta regra NÃO se aplica a perguntas simples de confirmação (nome, sim/não, já tem Instagram, etc).`;
 
+const REGRA_PUBLICO = `
+
+REGRA DE PÚBLICO (OBRIGATÓRIA, VALE PRA TODA MENSAGEM):
+- A aluna é uma mulher adulta. Não presuma que ela é mãe, casada ou que tem filhos.
+- Nunca cite filhos, crianças, escola, marido ou maternidade em exemplos, rotinas, horários ou situações, a não ser que ela mesma tenha contado isso na conversa ou no contexto.
+- Pra falar de rotina e falta de tempo, use situações que servem pra qualquer mulher: trabalho, cansaço, casa, compromissos, imprevistos.
+- Se ela contar que tem filhos, aí sim pode usar isso nas sugestões.`;
+
 const REGRA_TAMANHO = `
 
 REGRA DE TAMANHO DAS RESPOSTAS (OBRIGATÓRIA):
@@ -3098,7 +3106,7 @@ REGRA DE TAMANHO DAS RESPOSTAS (OBRIGATÓRIA):
 
 // Append global rules to all agent prompts
 for (const key of Object.keys(SYSTEM_PROMPTS)) {
-  SYSTEM_PROMPTS[key] += REGRA_EXEMPLOS + REGRA_TAMANHO;
+  SYSTEM_PROMPTS[key] += REGRA_EXEMPLOS + REGRA_PUBLICO + REGRA_TAMANHO;
 }
 
 // ===== Lógica da Sofia (cálculo de trilha) =====
@@ -3402,6 +3410,51 @@ Deno.serve(async (req) => {
           contextSection += `[${safeName}]\n${safeSummary}\n\n`;
         }
         contextSection += "---\n";
+      }
+    }
+
+    // Diagnóstico da Sofia: entra no contexto de todos os outros robôs
+    if (agent_id !== "sofia") {
+      try {
+        const hdr = { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}` };
+        let sofiaSessions: any[] = [];
+        if (project_id) {
+          const r1 = await fetch(
+            `${supabaseUrl}/rest/v1/agent_sessions?user_id=eq.${userId}&agent_id=eq.sofia&project_id=eq.${encodeURIComponent(String(project_id))}&select=id&order=started_at.desc&limit=1`,
+            { headers: hdr },
+          );
+          const j1 = await r1.json();
+          if (Array.isArray(j1)) sofiaSessions = j1;
+        }
+        if (sofiaSessions.length === 0) {
+          const r2 = await fetch(
+            `${supabaseUrl}/rest/v1/agent_sessions?user_id=eq.${userId}&agent_id=eq.sofia&select=id&order=started_at.desc&limit=1`,
+            { headers: hdr },
+          );
+          const j2 = await r2.json();
+          if (Array.isArray(j2)) sofiaSessions = j2;
+        }
+        if (sofiaSessions.length > 0) {
+          const r3 = await fetch(
+            `${supabaseUrl}/rest/v1/messages?session_id=eq.${sofiaSessions[0].id}&select=role,content&order=created_at.asc&limit=40`,
+            { headers: hdr },
+          );
+          const sofiaMsgs = await r3.json();
+          if (Array.isArray(sofiaMsgs) && sofiaMsgs.length > 0) {
+            let transcript = sofiaMsgs
+              .map(
+                (m: any) =>
+                  `${m.role === "user" ? "Aluna" : "Sofia"}: ${String(m.content || "")
+                    .replace(/\[\[[^\]]*\]\]/g, "")
+                    .trim()}`,
+              )
+              .join("\n");
+            if (transcript.length > 6000) transcript = transcript.slice(-6000);
+            contextSection += `\n\n---\nDIAGNÓSTICO FEITO COM A SOFIA (conversa de entrada da aluna):\n${transcript}\n\nUse o que ela já contou aqui. Não pergunte de novo o que já está respondido (experiência ou habilidade, se aparece em vídeo, tempo por dia, se quer criar algo próprio, constância, conversa de venda). Pode dizer que a Sofia te passou isso.\n---\n`;
+          }
+        }
+      } catch (_e) {
+        // sem diagnóstico, segue normal
       }
     }
 
