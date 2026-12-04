@@ -85,7 +85,7 @@ const Home = () => {
       <div className="flex flex-col items-center justify-center min-h-[70vh] p-6 animate-fade-in">
         <Logo size={72} />
         <h1 className="font-display mt-6 text-center" style={{ fontSize: 32, color: "hsl(var(--primary))" }}>
-          Bem-vinda ao Talento, {firstName}!
+          Boas-vindas ao desperta, {firstName}!
         </h1>
         <p className="text-center mt-3 leading-relaxed" style={{ fontSize: 16, color: "hsl(var(--muted-foreground))", maxWidth: 460 }}>
           Vamos criar o seu primeiro projeto. A Sofia vai te ajudar a encontrar a trilha certa e os agentes certos pro seu caminho.
@@ -105,8 +105,8 @@ const Home = () => {
   return (
     <div className="p-4 md:p-8 max-w-5xl mx-auto animate-fade-in">
       <Helmet>
-        <title>Início | Talento</title>
-        <meta name="description" content="Sua jornada Talento: continue de onde parou e fale com seus agentes de IA." />
+        <title>Início | desperta.</title>
+        <meta name="description" content="Sua jornada no desperta: continue de onde parou e fale com seus agentes de IA." />
         <link rel="canonical" href="https://mamae-monetiza-hub.lovable.app/home" />
         <meta name="robots" content="noindex" />
       </Helmet>

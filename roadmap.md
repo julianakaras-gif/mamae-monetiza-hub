@@ -1,8 +1,7 @@
-# Rebranding Talento
-- [x] Atualizar nome visível e metadados sem mudar rotas ou funcionamento.
-- [x] Aplicar a paleta rosé/vinho em todos os elementos visuais.
-- [x] Conferir contraste e telas em computador e celular.
-- [x] Confirmar que funções e migrações não foram alteradas.
+# Rebranding desperta.
+- [x] Trocar o nome da marca em todo o front, preservando a palavra comum "talento".
+- [x] Aplicar os novos logos, favicons e ícones de instalação.
+- [x] Verificar telas, referências antigas e ausência de mudanças em supabase/.
 
 # Ajustes de interface
 - [x] Saudação inicial conforme etapas concluídas.

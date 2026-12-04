@@ -1,6 +1,6 @@
 ---
-name: Talento design tokens
-description: Full color palette, fonts, borders, shadows for Talento (rebrand of Prospera, Dec 2026)
+name: desperta. design tokens
+description: Full color palette, fonts, borders, shadows for desperta
 type: design
 ---
 
@@ -20,7 +20,7 @@ type: design
 
 ## Fonts
 
-- Cormorant Garamond (serif) for headings, logo "Talento", `.font-display`
+- Cormorant Garamond (serif) for headings, logo "desperta.", `.font-display`
 - Montserrat for body text, `.font-sans`
 
 ## Phase colors

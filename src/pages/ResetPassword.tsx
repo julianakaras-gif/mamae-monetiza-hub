@@ -130,8 +130,8 @@ const ResetPassword = () => {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-6 animate-fade-in">
       <Helmet>
-        <title>Redefinir senha | Talento</title>
-        <meta name="description" content="Crie uma nova senha para acessar sua conta no Talento." />
+        <title>Redefinir senha | desperta.</title>
+        <meta name="description" content="Crie uma nova senha para acessar sua conta no desperta." />
         <link rel="canonical" href="https://mamae-monetiza-hub.lovable.app/reset-password" />
         <meta name="robots" content="noindex" />
       </Helmet>

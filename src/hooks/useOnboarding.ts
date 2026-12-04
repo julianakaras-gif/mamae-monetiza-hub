@@ -31,7 +31,7 @@ export function useOnboarding() {
         {
           element: "#trilha-agentes",
           popover: {
-            title: "👋 Bem-vinda ao Talento!",
+            title: "👋 Bem-vinda ao desperta!",
             description:
               "Aqui está a sua trilha. Cada especialista cuida de uma parte do seu negócio: marca, conteúdo, vendas, finanças e muito mais.",
             side: "right" as const,

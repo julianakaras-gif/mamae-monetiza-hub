@@ -140,7 +140,7 @@ const AdminPage = () => {
       <div style={{ backgroundColor: "hsl(var(--primary))" }} className="px-6 py-5 md:px-10">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div>
-            <h1 className="font-display text-primary-foreground" style={{ fontSize: 28 }}>Painel Admin - Talento</h1>
+            <h1 className="font-display text-primary-foreground" style={{ fontSize: 28 }}>Painel Admin - desperta</h1>
             <p style={{ fontSize: 14, color: "hsl(var(--primary-foreground) / 0.8)" }}>
               {alunas.length} aluna{alunas.length !== 1 ? "s" : ""} cadastrada{alunas.length !== 1 ? "s" : ""}
             </p>

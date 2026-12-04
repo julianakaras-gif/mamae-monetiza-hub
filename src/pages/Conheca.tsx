@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { Heart } from "lucide-react";
+import Logo from "@/components/Logo";
 
 const passos = [
   {
@@ -32,31 +33,15 @@ const caminhos = [
   { titulo: "Canal dark", texto: "montar um canal sem precisar aparecer." },
 ];
 
-const Flor = () => (
-  <svg viewBox="0 0 120 120" className="w-16 h-16 sm:w-20 sm:h-20 mx-auto" aria-hidden="true">
-    {[0, 45, 90, 135, 180, 225, 270, 315].map((r) => (
-      <ellipse key={r} cx="60" cy="41" rx="15" ry="42" transform={`rotate(${r} 60 60)`} fill="hsl(var(--accent))" />
-    ))}
-    <circle cx="60" cy="60" r="15" fill="hsl(var(--gold))" />
-    <circle cx="60" cy="60" r="7" fill="hsl(var(--background))" />
-  </svg>
-);
-
 const Conheca = () => {
   return (
     <div className="min-h-screen bg-background animate-fade-in">
       <Helmet>
-        <title>Conheça o app | Talento</title>
-        <meta
-          name="description"
-          content="Todo mundo tem um talento. Este app te ajuda a descobrir o seu e transformar em um negócio."
-        />
+        <title>Conheça o app | desperta.</title>
+        <meta name="description" content="Seu talento. Seu negócio. Seu futuro." />
         <link rel="canonical" href="https://mamae-monetiza-hub.lovable.app/conheca" />
-        <meta property="og:title" content="Conheça o app | Talento" />
-        <meta
-          property="og:description"
-          content="Todo mundo tem um talento. Este app te ajuda a descobrir o seu e transformar em um negócio."
-        />
+        <meta property="og:title" content="Conheça o app | desperta." />
+        <meta property="og:description" content="Seu talento. Seu negócio. Seu futuro." />
         <meta property="og:url" content="https://mamae-monetiza-hub.lovable.app/conheca" />
       </Helmet>
 
@@ -71,18 +56,17 @@ const Conheca = () => {
           style={{ backgroundColor: "hsl(var(--accent))", opacity: 0.08 }}
         />
         <div className="relative z-10 max-w-2xl mx-auto px-6 py-16 sm:py-24 text-center">
-          <Flor />
-          <h1 className="font-display text-primary-foreground text-6xl sm:text-7xl leading-none mt-6 mb-5">
-            Talento
+          <h1 className="flex justify-center mt-6 mb-5">
+            <Logo size={84} light />
           </h1>
           <p className="font-display text-secondary text-2xl sm:text-[28px] leading-snug mb-6">
-            Todo mundo tem um talento. Este app te ajuda a descobrir o seu e transformar em um negócio.
+            Seu talento. Seu negócio. Seu futuro.
           </p>
           <p
             className="text-[15px] sm:text-base leading-relaxed max-w-xl mx-auto"
             style={{ color: "hsl(var(--primary-foreground) / 0.8)" }}
           >
-            O Talento é um app com assistentes de inteligência artificial que guiam mulheres, passo a passo, a criar
+            O desperta é um app com assistentes de inteligência artificial que guiam mulheres, passo a passo, a criar
             o próprio negócio digital e chegar à primeira venda.
           </p>
         </div>
@@ -148,7 +132,7 @@ const Conheca = () => {
           className="text-[13px] leading-relaxed text-muted-foreground text-center max-w-xl mx-auto pl-4 pr-4 py-3 rounded-xl"
           style={{ border: "1px dashed hsl(var(--gold) / 0.6)" }}
         >
-          O Talento não promete faturamento nem prazo. Ele te ajuda a dar o próximo passo com clareza.
+          O desperta não promete faturamento nem prazo. Ele te ajuda a dar o próximo passo com clareza.
         </p>
 
         {/* Botões */}

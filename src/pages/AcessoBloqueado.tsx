@@ -26,11 +26,11 @@ const AcessoBloqueado = () => {
         </div>
 
         <h1 className="font-display text-xl text-foreground mb-3">
-          Você ainda não tem acesso ao Talento
+          Você ainda não tem acesso ao desperta
         </h1>
 
         <p className="text-muted-foreground text-sm mb-8 leading-relaxed">
-          Sua conta ainda não foi liberada. Fale com a equipe do Talento para liberar seu acesso.
+          Sua conta ainda não foi liberada. Fale com a equipe do desperta para liberar seu acesso.
         </p>
 
         <button

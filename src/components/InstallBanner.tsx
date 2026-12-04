@@ -49,7 +49,7 @@ export function InstallBanner() {
     >
       <span style={{ fontSize: "24px" }}>📲</span>
       <div className="flex-1">
-        <p style={{ fontWeight: 600, fontSize: "14px" }}>Instalar o Talento</p>
+        <p style={{ fontWeight: 600, fontSize: "14px" }}>Instalar o desperta</p>
         <p style={{ fontSize: "12px", opacity: 0.8 }}>Acesse como app, sem abrir o navegador</p>
       </div>
       <button

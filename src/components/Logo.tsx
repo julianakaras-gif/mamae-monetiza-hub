@@ -4,13 +4,13 @@ interface LogoProps {
 }
 
 const Logo = ({ size = 48, light = false }: LogoProps) => {
-  const src = light ? "/talento-logo-escuro.svg" : "/talento-logo-claro.svg";
+  const src = light ? "/desperta-logo-escuro.svg" : "/desperta-logo-claro.svg";
 
   return (
     <img
       src={src}
-      alt="Logotipo Talento"
-      style={{ height: size, width: "auto" }}
+      alt="desperta."
+      style={{ height: size, width: "auto", maxWidth: "100%" }}
       className="object-contain"
     />
   );

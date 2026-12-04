@@ -84,11 +84,11 @@ const Login = () => {
   return (
     <div className="min-h-screen flex animate-fade-in">
       <Helmet>
-        <title>Entrar | Talento</title>
-        <meta name="description" content="Acesse sua conta Talento e continue sua trilha com os assistentes de IA." />
+        <title>Entrar | desperta.</title>
+        <meta name="description" content="Acesse sua conta no desperta e continue sua trilha com os assistentes de IA." />
         <link rel="canonical" href="https://mamae-monetiza-hub.lovable.app/login" />
-        <meta property="og:title" content="Entrar | Talento" />
-        <meta property="og:description" content="Acesse sua conta Talento e continue sua trilha com os assistentes de IA." />
+        <meta property="og:title" content="Entrar | desperta." />
+        <meta property="og:description" content="Acesse sua conta no desperta e continue sua trilha com os assistentes de IA." />
         <meta property="og:url" content="https://mamae-monetiza-hub.lovable.app/login" />
       </Helmet>
       {/* Left column */}
@@ -113,7 +113,7 @@ const Login = () => {
           </div>
 
           <h1 className="font-display text-[42px] leading-tight mb-4 text-primary-foreground">
-            Seu <span className="text-4xl text-secondary">crescimento</span> começa aqui.
+            Seu talento. Seu negócio. Seu futuro.
           </h1>
 
           <p className="text-[15px] mb-10 max-w-[380px] mx-auto" style={{ color: "hsl(var(--primary-foreground) / 0.65)" }}>
@@ -229,7 +229,7 @@ const Login = () => {
                   Entrando...
                 </>
               ) : (
-                "Entrar no Talento"
+                "Entrar no desperta"
               )}
             </button>
           </form>

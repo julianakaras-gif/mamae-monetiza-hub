@@ -115,7 +115,7 @@
   animation: fadeIn 0.35s ease forwards;
 }
 
-/* Driver.js onboarding tour — Talento theme */
+/* Driver.js onboarding tour — desperta theme */
 .driver-popover {
   background-color: hsl(var(--card)) !important;
   border-radius: 16px !important;

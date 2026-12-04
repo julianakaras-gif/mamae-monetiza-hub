@@ -1,10 +1,10 @@
-# Talento
+# desperta.
 
-> Talento: app com assistentes de IA para mulheres criarem negócio digital, passo a passo, até a primeira venda.
+> desperta: app com assistentes de IA para mulheres criarem negócio digital, passo a passo, até a primeira venda.
 
-Cada assistente é especializado em uma parte do negócio e os assistentes compartilham contexto entre si, de modo que a usuária nunca precisa repetir o que já contou. O Talento não promete faturamento nem prazo.
+Cada assistente é especializado em uma parte do negócio e os assistentes compartilham contexto entre si, de modo que a usuária nunca precisa repetir o que já contou. O desperta não promete faturamento nem prazo.
 
 ## Pages
 
-- [Conheça o app](/conheca): Apresenta como o Talento funciona e os caminhos disponíveis.
-- [Login](/login): Entrada para quem já tem acesso ao Talento.
+- [Conheça o app](/conheca): Apresenta como o desperta funciona e os caminhos disponíveis.
+- [Login](/login): Entrada para quem já tem acesso ao desperta.

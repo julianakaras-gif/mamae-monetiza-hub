@@ -1,6 +1,6 @@
-# Talento
+# desperta.
 
-Talento: app com assistentes de IA para mulheres criarem negócio digital.
+desperta: app com assistentes de IA para mulheres criarem negócio digital.
 
 This project was built with [Lovable](https://lovable.dev).
 
