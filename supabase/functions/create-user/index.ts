@@ -51,7 +51,61 @@ serve(async (req) => {
     // Admin client with service_role
     const supabaseAdmin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-    const { email, password, full_name, phone, niche, instagram_handle, subscription_plan } = await req.json();
+    const body = await req.json();
+
+    // === Ação de admin: editar dados / ativar / desativar uma aluna ===
+    if (body?.action === "update") {
+      const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const targetId = String(body.user_id || "");
+      if (!UUID_RE.test(targetId)) {
+        return new Response(JSON.stringify({ error: "user_id inválido" }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const status = body.subscription_status;
+      if (status !== "active" && status !== "inactive") {
+        return new Response(JSON.stringify({ error: "status inválido" }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const clean = (v: unknown, max = 200) => {
+        const s = typeof v === "string" ? v.trim().slice(0, max) : "";
+        return s || null;
+      };
+      const { data: updated, error: upError } = await supabaseAdmin
+        .from("profiles")
+        .update({
+          name: clean(body.name),
+          phone: clean(body.phone, 40),
+          instagram_handle: clean(body.instagram_handle, 60),
+          niche: clean(body.niche),
+          target_audience: clean(body.target_audience, 500),
+          subscription_plan: clean(body.subscription_plan, 40) || "mensal",
+          subscription_status: status,
+        })
+        .eq("id", targetId)
+        .select("id");
+      if (upError) {
+        return new Response(JSON.stringify({ error: upError.message }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (!updated || updated.length === 0) {
+        return new Response(JSON.stringify({ error: "Aluna não encontrada" }), {
+          status: 404,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ success: true }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const { email, password, full_name, phone, niche, instagram_handle, subscription_plan } = body;
 
     if (!email || !password || !full_name) {
       return new Response(JSON.stringify({ error: "email, password e full_name são obrigatórios" }), {
