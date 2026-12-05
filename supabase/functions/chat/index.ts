@@ -3339,6 +3339,19 @@ Deno.serve(async (req) => {
 
     const { agent_id, session_id, message, project_id } = await req.json();
 
+    // SECURITY: IDs precisam ser UUID válidos (evita injeção nos filtros da API)
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (
+      typeof session_id !== "string" ||
+      !UUID_RE.test(session_id) ||
+      (project_id != null && (typeof project_id !== "string" || !UUID_RE.test(project_id)))
+    ) {
+      return new Response(JSON.stringify({ error: "Requisição inválida" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     // Input size validation to prevent API cost abuse
     const MAX_MESSAGE_LENGTH = 4000;
     const MAX_CONTEXT_OUTPUTS = 30;
@@ -3376,6 +3389,39 @@ Deno.serve(async (req) => {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    // SECURITY: limite diário de mensagens por aluna (protege o custo da IA)
+    const DAILY_MESSAGE_LIMIT = 200;
+    try {
+      const svcHeaders = { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}` };
+      const sRes = await fetch(`${supabaseUrl}/rest/v1/agent_sessions?user_id=eq.${userId}&select=id`, {
+        headers: svcHeaders,
+      });
+      const sJson = await sRes.json();
+      const sIds = Array.isArray(sJson)
+        ? sJson.map((s: any) => s.id).filter((id: any) => UUID_RE.test(String(id)))
+        : [];
+      if (sIds.length > 0) {
+        const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+        const cRes = await fetch(
+          `${supabaseUrl}/rest/v1/messages?session_id=in.(${sIds.join(",")})&role=eq.user&created_at=gte.${encodeURIComponent(since)}&select=id`,
+          { headers: { ...svcHeaders, Prefer: "count=exact", Range: "0-0" } },
+        );
+        const range = cRes.headers.get("content-range") || "";
+        const total = Number(range.split("/")[1] || 0);
+        if (total >= DAILY_MESSAGE_LIMIT) {
+          return new Response(
+            JSON.stringify({
+              error:
+                "Você chegou ao limite de mensagens das últimas 24 horas. Volte um pouco mais tarde para continuar.",
+            }),
+            { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+      }
+    } catch (_e) {
+      // se a contagem falhar, segue normal
     }
 
     // Build context from previous agents — sempre server-side, escopado por projeto e usuário.
@@ -3468,11 +3514,23 @@ Deno.serve(async (req) => {
     const history = await historyRes.json();
     const historyArray = Array.isArray(history) ? history : [];
 
-    const messages = [
-      { role: "system", content: systemPrompt },
-      ...historyArray.map((m: any) => ({ role: m.role, content: m.content })),
-      { role: "user", content: message },
-    ];
+    // SECURITY: do histórico só entram mensagens da aluna e do robô (nunca "system"),
+    // com limite de tamanho para não estourar o custo.
+    const MAX_HISTORY_MESSAGES = 150;
+    const MAX_HISTORY_CHARS = 200000;
+    const cleanHistory = historyArray
+      .filter((m: any) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+      .map((m: any) => ({ role: m.role as "user" | "assistant", content: String(m.content).slice(0, 8000) }))
+      .slice(-MAX_HISTORY_MESSAGES);
+    const safeHistory: { role: "user" | "assistant"; content: string }[] = [];
+    let historyChars = 0;
+    for (let i = cleanHistory.length - 1; i >= 0; i--) {
+      historyChars += cleanHistory[i].content.length;
+      if (historyChars > MAX_HISTORY_CHARS) break;
+      safeHistory.unshift(cleanHistory[i]);
+    }
+
+    const messages = [{ role: "system", content: systemPrompt }, ...safeHistory, { role: "user", content: message }];
 
     // === SOFIA: calcula trilha a partir das tags [[Qn:x]] salvas no histórico ===
     if (agent_id === "sofia") {
