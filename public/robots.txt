@@ -22,4 +22,4 @@ Disallow: /chat
 Disallow: /acesso-bloqueado
 Disallow: /reset-password
 
-Sitemap: https://mamae-monetiza-hub.lovable.app/sitemap.xml
+Sitemap: https://sejadesperta.lovable.app/sitemap.xml

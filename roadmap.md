@@ -9,3 +9,8 @@
 - [x] Serena compacta e arrastável em espaço próprio acima da digitação.
 - [x] Progresso compartilhado entre Trilha e barra lateral para o projeto ativo.
 - [x] Testar cálculos e conferir as telas.
+
+# Domínio e identidade no login
+- [x] Substituir os endereços antigos por https://sejadesperta.lovable.app.
+- [x] Exibir o sol acima do logo no login e na redefinição de senha.
+- [x] Validar as telas e confirmar a ausência dos domínios antigos.

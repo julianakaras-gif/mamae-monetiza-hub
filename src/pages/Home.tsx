@@ -107,7 +107,7 @@ const Home = () => {
       <Helmet>
         <title>Início | desperta.</title>
         <meta name="description" content="Sua jornada no desperta: continue de onde parou e fale com seus agentes de IA." />
-        <link rel="canonical" href="https://mamae-monetiza-hub.lovable.app/home" />
+        <link rel="canonical" href="https://sejadesperta.lovable.app/home" />
         <meta name="robots" content="noindex" />
       </Helmet>
 

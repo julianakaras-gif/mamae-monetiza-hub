@@ -39,10 +39,10 @@ const Conheca = () => {
       <Helmet>
         <title>Conheça o app | desperta.</title>
         <meta name="description" content="Seu talento. Seu negócio. Seu futuro." />
-        <link rel="canonical" href="https://mamae-monetiza-hub.lovable.app/conheca" />
+        <link rel="canonical" href="https://sejadesperta.lovable.app/conheca" />
         <meta property="og:title" content="Conheça o app | desperta." />
         <meta property="og:description" content="Seu talento. Seu negócio. Seu futuro." />
-        <meta property="og:url" content="https://mamae-monetiza-hub.lovable.app/conheca" />
+        <meta property="og:url" content="https://sejadesperta.lovable.app/conheca" />
       </Helmet>
 
       {/* Abertura */}

@@ -117,7 +117,7 @@ const ResetPassword = () => {
     setResendError("");
     setResendLoading(true);
     const { error: err } = await supabase.auth.resetPasswordForEmail(resendEmail, {
-      redirectTo: "https://mamae-monetiza-hub.lovable.app/reset-password",
+      redirectTo: "https://sejadesperta.lovable.app/reset-password",
     });
     setResendLoading(false);
     if (err) {
@@ -132,11 +132,17 @@ const ResetPassword = () => {
       <Helmet>
         <title>Redefinir senha | desperta.</title>
         <meta name="description" content="Crie uma nova senha para acessar sua conta no desperta." />
-        <link rel="canonical" href="https://mamae-monetiza-hub.lovable.app/reset-password" />
+        <link rel="canonical" href="https://sejadesperta.lovable.app/reset-password" />
         <meta name="robots" content="noindex" />
       </Helmet>
       <div className="w-full max-w-md bg-card rounded-3xl shadow-card p-8 lg:p-10">
-        <div className="flex justify-center mb-6">
+        <div className="flex flex-col items-center gap-2 mb-6">
+          <img
+            src="/desperta-sol.svg"
+            alt=""
+            aria-hidden="true"
+            style={{ height: 73, width: "auto", maxWidth: "100%" }}
+          />
           <Logo size={56} />
         </div>
 

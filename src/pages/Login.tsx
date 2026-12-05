@@ -62,7 +62,7 @@ const Login = () => {
     setForgotError("");
 
     const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail, {
-      redirectTo: "https://mamae-monetiza-hub.lovable.app/reset-password",
+      redirectTo: "https://sejadesperta.lovable.app/reset-password",
     });
 
     setForgotLoading(false);
@@ -86,10 +86,10 @@ const Login = () => {
       <Helmet>
         <title>Entrar | desperta.</title>
         <meta name="description" content="Acesse sua conta no desperta e continue sua trilha com os assistentes de IA." />
-        <link rel="canonical" href="https://mamae-monetiza-hub.lovable.app/login" />
+        <link rel="canonical" href="https://sejadesperta.lovable.app/login" />
         <meta property="og:title" content="Entrar | desperta." />
         <meta property="og:description" content="Acesse sua conta no desperta e continue sua trilha com os assistentes de IA." />
-        <meta property="og:url" content="https://mamae-monetiza-hub.lovable.app/login" />
+        <meta property="og:url" content="https://sejadesperta.lovable.app/login" />
       </Helmet>
       {/* Left column */}
       <div
@@ -108,7 +108,13 @@ const Login = () => {
         />
 
         <div className="relative z-10 max-w-md text-center">
-          <div className="mb-10">
+          <div className="mb-10 flex flex-col items-center gap-2">
+            <img
+              src="/desperta-sol.svg"
+              alt=""
+              aria-hidden="true"
+              style={{ height: 78, width: "auto", maxWidth: "100%" }}
+            />
             <Logo size={60} light />
           </div>
 
@@ -136,7 +142,13 @@ const Login = () => {
       {/* Right column */}
       <div className="w-full lg:w-1/2 flex items-center justify-center p-6 bg-background">
         <div className="w-full max-w-md bg-card rounded-3xl shadow-card p-8 lg:p-10 animate-fade-in">
-          <div className="lg:hidden flex justify-center mb-8">
+          <div className="lg:hidden flex flex-col items-center gap-2 mb-8">
+            <img
+              src="/desperta-sol.svg"
+              alt=""
+              aria-hidden="true"
+              style={{ height: 73, width: "auto", maxWidth: "100%" }}
+            />
             <Logo size={56} />
           </div>
 

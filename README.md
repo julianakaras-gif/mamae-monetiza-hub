@@ -4,7 +4,7 @@ desperta: app com assistentes de IA para mulheres criarem negócio digital.
 
 This project was built with [Lovable](https://lovable.dev).
 
-**Live app**: https://mamae-monetiza-hub.lovable.app
+**Live app**: https://sejadesperta.lovable.app
 
 ## Build with Lovable
 
