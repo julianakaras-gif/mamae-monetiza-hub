@@ -2,7 +2,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
 Deno.serve(async (req) => {
@@ -14,10 +15,10 @@ Deno.serve(async (req) => {
     // === AUTH: Verify the caller's JWT ===
     const authHeader = req.headers.get("Authorization");
     if (!authHeader?.startsWith("Bearer ")) {
-      return new Response(
-        JSON.stringify({ error: "Não autorizado" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return new Response(JSON.stringify({ error: "Não autorizado" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -31,71 +32,81 @@ Deno.serve(async (req) => {
     const token = authHeader.replace("Bearer ", "");
     const { data: claimsData, error: claimsError } = await userClient.auth.getClaims(token);
     if (claimsError || !claimsData?.claims) {
-      return new Response(
-        JSON.stringify({ error: "Não autorizado" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return new Response(JSON.stringify({ error: "Não autorizado" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     const userId = claimsData.claims.sub as string;
 
     // Check subscription status
-    const { data: profile } = await userClient
-      .from('profiles')
-      .select('subscription_status')
-      .eq('id', userId)
-      .single();
+    const { data: profile } = await userClient.from("profiles").select("subscription_status").eq("id", userId).single();
 
-    if (profile?.subscription_status !== 'active') {
-      return new Response(
-        JSON.stringify({ error: "Assinatura inativa" }),
-        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+    if (profile?.subscription_status !== "active") {
+      return new Response(JSON.stringify({ error: "Assinatura inativa" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     const { agent_id, session_id, project_id } = await req.json();
 
     if (typeof agent_id !== "string" || !/^[a-z0-9_-]{1,32}$/i.test(agent_id)) {
-      return new Response(
-        JSON.stringify({ error: "agent_id inválido" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return new Response(JSON.stringify({ error: "agent_id inválido" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
     const safeAgentLabel = agent_id.toUpperCase();
 
+    // SECURITY: IDs precisam ser UUID válidos (evita injeção nos filtros da API)
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (
+      typeof session_id !== "string" ||
+      !UUID_RE.test(session_id) ||
+      (project_id != null && (typeof project_id !== "string" || !UUID_RE.test(project_id)))
+    ) {
+      return new Response(JSON.stringify({ error: "Requisição inválida" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) {
-      return new Response(
-        JSON.stringify({ error: "LOVABLE_API_KEY not configured" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return new Response(JSON.stringify({ error: "LOVABLE_API_KEY not configured" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     // Verify session belongs to this user
-    const sessionProjectFilter = project_id
-      ? `&project_id=eq.${project_id}`
-      : `&project_id=is.null`;
+    const sessionProjectFilter = project_id ? `&project_id=eq.${project_id}` : `&project_id=is.null`;
 
     const sessionCheck = await fetch(
       `${supabaseUrl}/rest/v1/agent_sessions?id=eq.${session_id}&user_id=eq.${userId}${sessionProjectFilter}&select=id`,
-      { headers: { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}` } }
+      { headers: { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}` } },
     );
     const sessionData = await sessionCheck.json();
     if (!Array.isArray(sessionData) || sessionData.length === 0) {
-      return new Response(
-        JSON.stringify({ error: "Sessão não encontrada" }),
-        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return new Response(JSON.stringify({ error: "Sessão não encontrada" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     // Fetch last 8 assistant messages from session
     const msgRes = await fetch(
       `${supabaseUrl}/rest/v1/messages?session_id=eq.${session_id}&role=eq.assistant&order=created_at.desc&limit=8`,
-      { headers: { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}` } }
+      { headers: { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}` } },
     );
     const rawMessages = await msgRes.json();
     const messagesArr = Array.isArray(rawMessages) ? rawMessages : [];
-    const assistantContent = messagesArr.reverse().map((m: any) => m.content).join("\n\n");
+    const assistantContent = messagesArr
+      .reverse()
+      .map((m: any) => m.content)
+      .join("\n\n");
 
     // Generate structured summary via Lovable AI Gateway (OpenAI-compatible)
     const summaryRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
@@ -115,33 +126,31 @@ Deno.serve(async (req) => {
       }),
     });
 
-
     if (!summaryRes.ok) {
       const errText = await summaryRes.text();
       console.error("Summary AI error:", summaryRes.status, errText);
-      const errorMessage = summaryRes.status === 402
-        ? "Créditos da IA esgotados. Adicione créditos ao workspace para continuar."
-        : summaryRes.status === 429
-          ? "Muitas requisições. Aguarde um momento e tente novamente."
-          : "Erro ao gerar resumo";
-      return new Response(
-        JSON.stringify({ error: errorMessage }),
-        { status: summaryRes.status === 429 ? 429 : 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      const errorMessage =
+        summaryRes.status === 402
+          ? "Créditos da IA esgotados. Adicione créditos ao workspace para continuar."
+          : summaryRes.status === 429
+            ? "Muitas requisições. Aguarde um momento e tente novamente."
+            : "Erro ao gerar resumo";
+      return new Response(JSON.stringify({ error: errorMessage }), {
+        status: summaryRes.status === 429 ? 429 : 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     const summaryData = await summaryRes.json();
     const summaryText = summaryData.choices?.[0]?.message?.content || "";
 
-    const projectOutputFilter = project_id
-      ? `project_id=eq.${project_id}`
-      : `project_id=is.null`;
+    const projectOutputFilter = project_id ? `project_id=eq.${project_id}` : `project_id=is.null`;
 
     const existingOutputRes = await fetch(
       `${supabaseUrl}/rest/v1/agent_outputs?user_id=eq.${userId}&agent_id=eq.${agent_id}&${projectOutputFilter}&select=id&limit=1`,
       {
         headers: { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}` },
-      }
+      },
     );
     const existingOutput = await existingOutputRes.json();
 
@@ -179,34 +188,29 @@ Deno.serve(async (req) => {
     });
 
     const progressCompletedAt = new Date().toISOString();
-    const projectProgressFilter = project_id
-      ? `project_id=eq.${project_id}`
-      : `project_id=is.null`;
+    const projectProgressFilter = project_id ? `project_id=eq.${project_id}` : `project_id=is.null`;
 
     const existingProgressRes = await fetch(
       `${supabaseUrl}/rest/v1/user_progress?user_id=eq.${userId}&agent_id=eq.${agent_id}&${projectProgressFilter}&select=id&limit=1`,
       {
         headers: { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}` },
-      }
+      },
     );
     const existingProgress = await existingProgressRes.json();
 
     if (Array.isArray(existingProgress) && existingProgress.length > 0) {
-      const updateProgressRes = await fetch(
-        `${supabaseUrl}/rest/v1/user_progress?id=eq.${existingProgress[0].id}`,
-        {
-          method: "PATCH",
-          headers: {
-            apikey: supabaseServiceKey,
-            Authorization: `Bearer ${supabaseServiceKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            completed: true,
-            completed_at: progressCompletedAt,
-          }),
-        }
-      );
+      const updateProgressRes = await fetch(`${supabaseUrl}/rest/v1/user_progress?id=eq.${existingProgress[0].id}`, {
+        method: "PATCH",
+        headers: {
+          apikey: supabaseServiceKey,
+          Authorization: `Bearer ${supabaseServiceKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          completed: true,
+          completed_at: progressCompletedAt,
+        }),
+      });
 
       if (!updateProgressRes.ok) {
         const errText = await updateProgressRes.text();
@@ -235,15 +239,14 @@ Deno.serve(async (req) => {
       }
     }
 
-    return new Response(
-      JSON.stringify({ success: true, summary: summaryText }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return new Response(JSON.stringify({ success: true, summary: summaryText }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   } catch (error) {
     console.error("complete-agent error:", error);
-    return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : "Erro desconhecido" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return new Response(JSON.stringify({ error: error instanceof Error ? error.message : "Erro desconhecido" }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 });
