@@ -48,27 +48,7 @@ serve(async (req) => {
   const signature = (new URL(req.url).searchParams.get("signature") || "").toLowerCase();
   const cleanToken = token.trim();
   const expected = await hmacSha1Hex(cleanToken, raw);
-  if (!signature || !safeEqual(signature, expected)) {
-    // DIAGNÓSTICO TEMPORÁRIO (não registra o token nem a assinatura)
-    let reser = false;
-    try {
-      reser = safeEqual(signature, await hmacSha1Hex(cleanToken, JSON.stringify(JSON.parse(raw))));
-    } catch (_e) {
-      reser = false;
-    }
-    console.log(
-      JSON.stringify({
-        diag: "kiwify-signature",
-        sigLen: signature.length,
-        tokenLen: token.length,
-        tokenHadSpaces: token !== cleanToken,
-        rawLen: raw.length,
-        matchReserialized: reser,
-        queryKeys: [...new URL(req.url).searchParams.keys()],
-        contentType: req.headers.get("content-type"),
-      }),
-    );
-    return json({ error: "Assinatura inválida" }, 401);
+  if (!signature || !safeEqual(signature, expected)) return json({ error: "Assinatura inválida" }, 401);, 401);
   }
 
   let p: any;
