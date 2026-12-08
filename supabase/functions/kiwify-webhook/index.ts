@@ -48,8 +48,7 @@ serve(async (req) => {
   const signature = (new URL(req.url).searchParams.get("signature") || "").toLowerCase();
   const cleanToken = token.trim();
   const expected = await hmacSha1Hex(cleanToken, raw);
-  if (!signature || !safeEqual(signature, expected)) return json({ error: "Assinatura inválida" }, 401);, 401);
-  }
+  if (!signature || !safeEqual(signature, expected)) return json({ error: "Assinatura inválida" }, 401);
 
   let p: any;
   try {
