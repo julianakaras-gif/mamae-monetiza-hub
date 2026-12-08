@@ -8,6 +8,13 @@
       "when": 1796482348612,
       "tag": "0000_secure_messages_and_profile_inserts",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796727164484,
+      "tag": "0001_kiwify_integration",
+      "breakpoints": true
     }
   ]
 }

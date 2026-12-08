@@ -103,6 +103,37 @@ export type Database = {
           },
         ]
       }
+      kiwify_events: {
+        Row: {
+          created_at: string
+          email: string | null
+          event_type: string
+          id: string
+          order_id: string | null
+          payload: Json | null
+          product_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email?: string | null
+          event_type: string
+          id?: string
+          order_id?: string | null
+          payload?: Json | null
+          product_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          event_type?: string
+          id?: string
+          order_id?: string | null
+          payload?: Json | null
+          product_id?: string | null
+        }
+        Relationships: []
+      }
       messages: {
         Row: {
           content: string
@@ -138,6 +169,8 @@ export type Database = {
       }
       profiles: {
         Row: {
+          access_source: string | null
+          access_until: string | null
           company_name: string | null
           created_at: string
           email: string | null
@@ -145,6 +178,7 @@ export type Database = {
           id: string
           instagram_handle: string | null
           is_admin: boolean
+          kiwify_subscription_id: string | null
           name: string | null
           niche: string | null
           onboarding_completed: boolean
@@ -156,6 +190,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          access_source?: string | null
+          access_until?: string | null
           company_name?: string | null
           created_at?: string
           email?: string | null
@@ -163,6 +199,7 @@ export type Database = {
           id: string
           instagram_handle?: string | null
           is_admin?: boolean
+          kiwify_subscription_id?: string | null
           name?: string | null
           niche?: string | null
           onboarding_completed?: boolean
@@ -173,6 +210,8 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          access_source?: string | null
+          access_until?: string | null
           company_name?: string | null
           created_at?: string
           email?: string | null
@@ -180,6 +219,7 @@ export type Database = {
           id?: string
           instagram_handle?: string | null
           is_admin?: boolean
+          kiwify_subscription_id?: string | null
           name?: string | null
           niche?: string | null
           onboarding_completed?: boolean
