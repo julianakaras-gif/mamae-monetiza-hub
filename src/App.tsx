@@ -25,6 +25,13 @@ import { InstallBanner } from "@/components/InstallBanner";
 
 const queryClient = new QueryClient();
 
+// Acesso ativo: assinatura ativa e, se houver data de fim, ainda dentro do prazo
+function hasActiveAccess(profile: { subscription_status: string; access_until?: string | null }) {
+  if (profile.subscription_status !== "active") return false;
+  if (profile.access_until && new Date(profile.access_until).getTime() <= Date.now()) return false;
+  return true;
+}
+
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, profile, loading } = useAuth();
 
@@ -38,7 +45,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   if (!user) return <Navigate to="/login" replace />;
 
-  if (profile && profile.subscription_status !== "active") {
+  if (profile && !hasActiveAccess(profile)) {
     return <Navigate to="/acesso-bloqueado" replace />;
   }
 
@@ -51,7 +58,7 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
   if (loading) return null;
 
   if (user) {
-    if (profile && profile.subscription_status !== "active") {
+    if (profile && !hasActiveAccess(profile)) {
       return <Navigate to="/acesso-bloqueado" replace />;
     }
     return <Navigate to="/home" replace />;
@@ -69,41 +76,41 @@ const App = () => (
       <BrowserRouter>
         <AuthProvider>
           <ProjectProvider>
-          <AgentProgressProvider>
-          <Routes>
-            <Route path="/" element={<Index />} />
-            <Route
-              path="/login"
-              element={
-                <PublicRoute>
-                  <Login />
-                </PublicRoute>
-              }
-            />
-            <Route path="/conheca" element={<Conheca />} />
-            <Route path="/reset-password" element={<ResetPassword />} />
-            <Route path="/acesso-bloqueado" element={<AcessoBloqueado />} />
+            <AgentProgressProvider>
+              <Routes>
+                <Route path="/" element={<Index />} />
+                <Route
+                  path="/login"
+                  element={
+                    <PublicRoute>
+                      <Login />
+                    </PublicRoute>
+                  }
+                />
+                <Route path="/conheca" element={<Conheca />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
+                <Route path="/acesso-bloqueado" element={<AcessoBloqueado />} />
 
-            <Route
-              element={
-                <ProtectedRoute>
-                  <AppLayout />
-                </ProtectedRoute>
-              }
-            >
-              <Route path="/home" element={<Home />} />
-              <Route path="/trilha" element={<Trilha />} />
-              <Route path="/favoritos" element={<Favoritos />} />
-              <Route path="/projetos" element={<Projetos />} />
-              <Route path="/projetos/:projectId" element={<ProjetoDetalhe />} />
-              <Route path="/chat/:agentId" element={<Chat />} />
-              <Route path="/configuracoes" element={<Configuracoes />} />
-              <Route path="/admin" element={<AdminPage />} />
-            </Route>
+                <Route
+                  element={
+                    <ProtectedRoute>
+                      <AppLayout />
+                    </ProtectedRoute>
+                  }
+                >
+                  <Route path="/home" element={<Home />} />
+                  <Route path="/trilha" element={<Trilha />} />
+                  <Route path="/favoritos" element={<Favoritos />} />
+                  <Route path="/projetos" element={<Projetos />} />
+                  <Route path="/projetos/:projectId" element={<ProjetoDetalhe />} />
+                  <Route path="/chat/:agentId" element={<Chat />} />
+                  <Route path="/configuracoes" element={<Configuracoes />} />
+                  <Route path="/admin" element={<AdminPage />} />
+                </Route>
 
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-          </AgentProgressProvider>
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </AgentProgressProvider>
           </ProjectProvider>
         </AuthProvider>
       </BrowserRouter>
