@@ -3328,9 +3328,14 @@ Deno.serve(async (req) => {
     const userId = claimsData.claims.sub as string;
 
     // Check subscription status
-    const { data: profile } = await userClient.from("profiles").select("subscription_status").eq("id", userId).single();
+    const { data: profile } = await userClient
+      .from("profiles")
+      .select("subscription_status, access_until")
+      .eq("id", userId)
+      .single();
+    const accessExpired = !!profile?.access_until && new Date(profile.access_until).getTime() <= Date.now();
 
-    if (profile?.subscription_status !== "active") {
+    if (profile?.subscription_status !== "active" || accessExpired) {
       return new Response(JSON.stringify({ error: "Assinatura inativa" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
