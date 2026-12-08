@@ -3391,8 +3391,8 @@ Deno.serve(async (req) => {
       });
     }
 
-    // SECURITY: limite diário de mensagens por aluna (protege o custo da IA)
-    const DAILY_MESSAGE_LIMIT = 200;
+    // SECURITY: limite mensal de mensagens por aluna (protege o custo da IA). Renova no dia 1º (horário de Brasília).
+    const MONTHLY_MESSAGE_LIMIT = 1500;
     try {
       const svcHeaders = { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}` };
       const sRes = await fetch(`${supabaseUrl}/rest/v1/agent_sessions?user_id=eq.${userId}&select=id`, {
@@ -3403,18 +3403,18 @@ Deno.serve(async (req) => {
         ? sJson.map((s: any) => s.id).filter((id: any) => UUID_RE.test(String(id)))
         : [];
       if (sIds.length > 0) {
-        const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+        const brNow = new Date(Date.now() - 3 * 60 * 60 * 1000);
+        const since = new Date(Date.UTC(brNow.getUTCFullYear(), brNow.getUTCMonth(), 1, 3, 0, 0)).toISOString();
         const cRes = await fetch(
           `${supabaseUrl}/rest/v1/messages?session_id=in.(${sIds.join(",")})&role=eq.user&created_at=gte.${encodeURIComponent(since)}&select=id`,
           { headers: { ...svcHeaders, Prefer: "count=exact", Range: "0-0" } },
         );
         const range = cRes.headers.get("content-range") || "";
         const total = Number(range.split("/")[1] || 0);
-        if (total >= DAILY_MESSAGE_LIMIT) {
+        if (total >= MONTHLY_MESSAGE_LIMIT) {
           return new Response(
             JSON.stringify({
-              error:
-                "Você chegou ao limite de mensagens das últimas 24 horas. Volte um pouco mais tarde para continuar.",
+              error: "Você usou as 1.500 mensagens do seu plano neste mês. O limite renova no dia 1º do próximo mês.",
             }),
             { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
           );
