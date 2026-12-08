@@ -62,9 +62,17 @@ serve(async (req) => {
   const event = String(p.webhook_event_type || p.order_status || "").toLowerCase();
   const orderId = String(p.order_id || p.id || "").slice(0, 200) || null;
   const productId = String(p.Product?.product_id || p.product_id || "");
-  const email = String(p.Customer?.email || "").trim().toLowerCase();
-  const fullName = String(p.Customer?.full_name || p.Customer?.first_name || "").trim().slice(0, 200) || null;
-  const phone = String(p.Customer?.mobile || "").trim().slice(0, 40) || null;
+  const email = String(p.Customer?.email || "")
+    .trim()
+    .toLowerCase();
+  const fullName =
+    String(p.Customer?.full_name || p.Customer?.first_name || "")
+      .trim()
+      .slice(0, 200) || null;
+  const phone =
+    String(p.Customer?.mobile || "")
+      .trim()
+      .slice(0, 40) || null;
   const subscriptionId = String(p.subscription_id || p.Subscription?.id || "").slice(0, 200) || null;
   const nextPayment = p.Subscription?.next_payment ? new Date(p.Subscription.next_payment) : null;
   const frequency = String(p.Subscription?.plan?.frequency || p.Subscription?.plan?.name || "").toLowerCase();
@@ -79,6 +87,17 @@ serve(async (req) => {
     payload: p,
   });
   if (logError?.code === "23505") return json({ ok: true, duplicado: true });
+
+  // Se algo falhar depois de registrar, apaga o registro para a Kiwify poder reenviar
+  const fail = async (msg: string) => {
+    if (orderId)
+      await admin
+        .from("kiwify_events")
+        .delete()
+        .eq("order_id", orderId)
+        .eq("event_type", event || "desconhecido");
+    return json({ error: msg }, 500);
+  };
 
   if (!APP_PRODUCT_IDS.includes(productId)) return json({ ok: true, ignorado: "outro produto" });
   if (!email || !email.includes("@")) return json({ ok: true, ignorado: "sem e-mail" });
@@ -109,7 +128,7 @@ serve(async (req) => {
           if (found) userId = found.id;
           if (!list?.users?.length || list.users.length < 1000) break;
         }
-        if (!userId) return json({ error: "Não foi possível criar a conta: " + (createError?.message || "") }, 500);
+        if (!userId) return await fail("Não foi possível criar a conta: " + (createError?.message || ""));
       }
     }
 
@@ -127,7 +146,7 @@ serve(async (req) => {
       update.phone = phone;
     }
     const { error: upError } = await admin.from("profiles").upsert(update, { onConflict: "id" });
-    if (upError) return json({ error: "Erro ao liberar acesso: " + upError.message }, 500);
+    if (upError) return await fail("Erro ao liberar acesso: " + upError.message);
 
     if (isNew) {
       // Envia o e-mail para a aluna criar a senha
@@ -140,10 +159,7 @@ serve(async (req) => {
   if (!userId) return json({ ok: true, ignorado: "aluna não encontrada" });
 
   if (REVOKE_EVENTS.includes(event)) {
-    await admin
-      .from("profiles")
-      .update({ subscription_status: "inactive", access_until: null })
-      .eq("id", userId);
+    await admin.from("profiles").update({ subscription_status: "inactive", access_until: null }).eq("id", userId);
     return json({ ok: true, acesso: "bloqueado" });
   }
 
