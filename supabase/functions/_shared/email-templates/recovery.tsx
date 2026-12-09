@@ -26,21 +26,21 @@ export const RecoveryEmail = ({
     <Head>
       <style>{darkModeCss}</style>
     </Head>
-    <Preview>Redefina sua senha no {siteName}</Preview>
+    <Preview>Crie sua senha de acesso ao {siteName}.</Preview>
     <Body style={main}>
       <Container style={container}>
         <Text style={brand}>desperta.</Text>
-        <Heading style={h1}>Redefina sua senha</Heading>
+        <Heading style={h1}>Crie sua senha</Heading>
         <Text style={text}>
-          Recebemos um pedido para redefinir sua senha no {siteName}. Clique no
-          botão abaixo para criar uma nova senha.
+          Seu acesso ao {siteName}. está pronto. Clique no botão abaixo para
+          criar sua senha e entrar no app. Se você já tinha uma senha, esse
+          mesmo botão serve para trocá-la.
         </Text>
         <Button className="dm-btn" style={button} href={confirmationUrl}>
-          Criar nova senha
+          Criar minha senha
         </Button>
         <Text style={footer}>
-          Se você não pediu a redefinição, pode ignorar este e-mail. Sua senha
-          não será alterada.
+          Se você não pediu esse acesso, pode ignorar este e-mail.
         </Text>
       </Container>
     </Body>

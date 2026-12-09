@@ -129,7 +129,7 @@ const handler = createAuthEmailHandler({
   sendUrl: Deno.env.get('LOVABLE_SEND_URL'),
   emails: {
     signup: {
-      subject: 'Confirme seu e-mail',
+      subject: 'Confirme seu e-mail no desperta.',
       render: (data) =>
         React.createElement(SignupEmail, {
           siteName: SITE_NAME,
@@ -139,7 +139,7 @@ const handler = createAuthEmailHandler({
         }),
     },
     invite: {
-      subject: 'Você recebeu um convite',
+      subject: 'Você foi convidada para o desperta.',
       render: (data) =>
         React.createElement(InviteEmail, {
           siteName: SITE_NAME,
@@ -148,7 +148,7 @@ const handler = createAuthEmailHandler({
         }),
     },
     magiclink: {
-      subject: 'Seu link de acesso',
+      subject: 'Seu link de acesso ao desperta.',
       render: (data) =>
         React.createElement(MagicLinkEmail, {
           siteName: SITE_NAME,
@@ -156,7 +156,7 @@ const handler = createAuthEmailHandler({
         }),
     },
     recovery: {
-      subject: 'Redefina sua senha',
+      subject: 'Crie sua senha de acesso ao desperta.',
       render: (data) =>
         React.createElement(RecoveryEmail, {
           siteName: SITE_NAME,
