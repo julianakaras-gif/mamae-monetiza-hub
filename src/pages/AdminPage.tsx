@@ -3,7 +3,7 @@ import { Navigate, useNavigate } from "react-router-dom";
 import { useAdmin } from "@/hooks/useAdmin";
 import { supabase } from "@/integrations/supabase/client";
 import { AGENTS } from "@/data/agents";
-import { ArrowLeft, Search, ChevronUp, ChevronDown, Users, FolderOpen, CheckCircle, Activity, X, UserPlus, Pencil, Upload } from "lucide-react";
+import { ArrowLeft, Search, ChevronUp, ChevronDown, Users, FolderOpen, CheckCircle, Activity, X, UserPlus, Pencil, Upload, Mail } from "lucide-react";
 import CreateAlunaModal from "@/components/CreateAlunaModal";
 import EditAlunaModal from "@/components/EditAlunaModal";
 
@@ -146,6 +146,13 @@ const AdminPage = () => {
             </p>
           </div>
           <div className="flex items-center gap-3">
+            <button
+              onClick={() => navigate("/admin/aviso")}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg text-primary-foreground font-medium text-sm transition-opacity hover:opacity-90"
+              style={{ backgroundColor: "hsl(var(--primary))" }}
+            >
+              <Mail size={16} /> Enviar aviso
+            </button>
             <button
               onClick={() => navigate("/admin/importar")}
               className="flex items-center gap-2 px-4 py-2 rounded-lg text-primary-foreground font-medium text-sm transition-opacity hover:opacity-90"

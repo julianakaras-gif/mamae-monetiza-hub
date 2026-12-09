@@ -19,3 +19,9 @@
 - [x] Função import-students só para administradora, com regras de acesso testadas.
 - [x] Página /admin/importar com pré-visualização, lotes de 100 e resultado por linha.
 - [ ] Rodar a importação real das alunas antigas (aguarda a Juliana colar a lista).
+
+# E-mails para as alunas migradas
+- [x] Página /admin/aviso com teste, envio em lotes, registro por aluna e retomada.
+- [x] E-mail de boas-vindas da migração (vitalícia e anual) no lugar do e-mail de senha, com teste em /admin/importar.
+- [ ] Enviar o aviso prévio e, na segunda, as boas-vindas (aguarda a Juliana).
+- [ ] Aumentar a validade do link de criar senha para 24h (aguarda a Juliana, nas configurações de usuários).

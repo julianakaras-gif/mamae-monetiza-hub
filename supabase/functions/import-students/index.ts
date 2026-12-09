@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 import { decideAccess, endOfDayBrasilia, normalizeEmail, type ExistingProfile } from "./logic.ts";
+import { sendTemplateEmail } from "../_shared/transactional-email-templates/send-email.ts";
 
 const SITE_URL = "https://sejadesperta.lovable.app";
 const MAX_STUDENTS = 100;
@@ -10,6 +11,10 @@ const BodySchema = z.object({
   students: z.array(z.unknown()).min(1).max(MAX_STUDENTS),
   send_email: z.boolean().optional().default(false),
 });
+
+// Teste do e-mail de migração: vai só para a administradora logada.
+const TestSchema = z.object({ test_email: z.enum(["vitalicia", "anual"]) });
+const TEST_ACCESS_UNTIL = "2027-01-14T02:59:59.000Z"; // exemplo: 13/01/2027
 
 const StudentSchema = z.object({
   nome: z.string().trim().min(1, "nome obrigatório").max(200),
@@ -62,14 +67,41 @@ Deno.serve(async (req) => {
     } catch {
       return json({ error: "JSON inválido" }, 400);
     }
+    const admin = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+
+    // E-mail de app "Boas-vindas ao desperta." com o link de criar senha (não usa o e-mail de senha da autenticação).
+    const sendMigrationEmail = async (to: string, name: string, plan: string, accessUntil: string | null) => {
+      const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({
+        type: "recovery",
+        email: to,
+        options: { redirectTo: SITE_URL + "/reset-password" },
+      });
+      const link = linkData?.properties?.action_link;
+      if (linkError || !link) throw new Error("não foi possível gerar o link de criar senha: " + (linkError?.message || ""));
+      const result = await sendTemplateEmail("migration-welcome", to, {
+        templateData: { name, plan, link, accessUntil },
+      });
+      if (!result.sent) throw new Error("destinatária bloqueada para envios (descadastro ou devolução)");
+    };
+
+    const test = TestSchema.safeParse(rawBody);
+    if (test.success) {
+      if (!user.email) return json({ ok: false, erro: "Sua conta não tem e-mail." });
+      try {
+        const { data: me } = await admin.from("profiles").select("name, access_until").eq("id", user.id).maybeSingle();
+        await sendMigrationEmail(user.email, me?.name ?? "", test.data.test_email, me?.access_until ?? TEST_ACCESS_UNTIL);
+        return json({ ok: true, email: user.email });
+      } catch (e) {
+        return json({ ok: false, erro: e instanceof Error ? e.message : "erro inesperado" });
+      }
+    }
+
     const parsed = BodySchema.safeParse(rawBody);
     if (!parsed.success) {
       return json({ error: `Envie de 1 a ${MAX_STUDENTS} alunas por chamada`, fields: parsed.error.flatten().fieldErrors }, 400);
     }
     const { students, send_email: sendEmail } = parsed.data;
 
-    const admin = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-    const anon = createClient(supabaseUrl, anonKey, { auth: { persistSession: false } });
 
     const processStudent = async (raw: unknown): Promise<Row> => {
       const input = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -89,14 +121,14 @@ Deno.serve(async (req) => {
         const { nome, tipo } = student.data;
 
         // Procura a aluna pelo e-mail no perfil
-        const cols = "id, name, subscription_status, access_until, access_source";
+        const cols = "id, name, subscription_status, access_until, access_source, migration_email_sent_at";
         const emailPattern = email.replace(/[\\%_]/g, (c) => "\\" + c);
         const { data: byEmail, error: findError } = await admin
           .from("profiles").select(cols).ilike("email", emailPattern).limit(1).maybeSingle();
         if (findError) throw new Error(findError.message);
 
         let userId: string | null = byEmail?.id ?? null;
-        let existing: (ExistingProfile & { name: string | null }) | null = byEmail ?? null;
+        let existing: (ExistingProfile & { name: string | null; migration_email_sent_at: string | null }) | null = byEmail ?? null;
         let exists = !!byEmail;
 
         if (!userId) {
@@ -143,15 +175,14 @@ Deno.serve(async (req) => {
         if (upError) throw new Error("Erro ao liberar acesso: " + upError.message);
         row.resultado = decision.resultado;
 
-        if (sendEmail) {
-          const { error: mailError } = await anon.auth.resetPasswordForEmail(email, {
-            redirectTo: SITE_URL + "/reset-password",
-          });
-          if (mailError) {
-            row.erro = "Acesso liberado, mas o e-mail não foi enviado: " + mailError.message;
-          } else {
+        // Quem já recebeu o e-mail de boas-vindas não recebe de novo: repetir a mesma lista só completa quem faltou.
+        if (sendEmail && !existing?.migration_email_sent_at) {
+          try {
+            await sendMigrationEmail(email, existing?.name || nome, tipo, decision.access_until);
             row.email_enviado = true;
             await admin.from("profiles").update({ migration_email_sent_at: new Date().toISOString() }).eq("id", userId);
+          } catch (mailError) {
+            row.erro = "Acesso liberado, mas o e-mail não foi enviado: " + (mailError instanceof Error ? mailError.message : "erro inesperado");
           }
         }
         return row;

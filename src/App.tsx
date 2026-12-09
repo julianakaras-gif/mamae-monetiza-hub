@@ -21,6 +21,7 @@ import Chat from "@/pages/Chat";
 import Configuracoes from "@/pages/Configuracoes";
 import AdminPage from "@/pages/AdminPage";
 import ImportarAlunas from "@/pages/ImportarAlunas";
+import EnviarAviso from "@/pages/EnviarAviso";
 import NotFound from "@/pages/NotFound";
 import { InstallBanner } from "@/components/InstallBanner";
 
@@ -108,6 +109,7 @@ const App = () => (
                   <Route path="/configuracoes" element={<Configuracoes />} />
                   <Route path="/admin" element={<AdminPage />} />
                   <Route path="/admin/importar" element={<ImportarAlunas />} />
+                  <Route path="/admin/aviso" element={<EnviarAviso />} />
                 </Route>
 
                 <Route path="*" element={<NotFound />} />

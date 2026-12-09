@@ -7,6 +7,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { parseStudentsCsv, type StudentCsvRow } from "@/lib/parseStudentsCsv";
 
 const BATCH_SIZE = 100;
+// Com envio de e-mail os lotes são menores, para cada chamada terminar a tempo.
+const EMAIL_BATCH_SIZE = 20;
 
 type ImportResult = {
   email: string;
@@ -36,6 +38,22 @@ const ImportarAlunas = () => {
   const [importing, setImporting] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [results, setResults] = useState<ImportResult[] | null>(null);
+  const [testPlan, setTestPlan] = useState<"vitalicia" | "anual">("vitalicia");
+  const [testing, setTesting] = useState(false);
+  const [testNotice, setTestNotice] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const handleTestEmail = async () => {
+    if (testing) return;
+    setTesting(true);
+    setTestNotice(null);
+    const { data, error } = await supabase.functions.invoke("import-students", { body: { test_email: testPlan } });
+    if (error || !data?.ok) {
+      setTestNotice({ ok: false, text: `O teste não foi enviado: ${data?.erro || "tente de novo."}` });
+    } else {
+      setTestNotice({ ok: true, text: `Teste enviado para ${data.email}. O link do botão vale para a sua conta.` });
+    }
+    setTesting(false);
+  };
 
   const validRows = useMemo(() => (rows ?? []).filter((r) => !r.erro), [rows]);
   const invalidCount = (rows?.length ?? 0) - validRows.length;
@@ -61,8 +79,9 @@ const ImportarAlunas = () => {
     setImporting(true);
     setProgress({ done: 0, total: validRows.length });
     const all: ImportResult[] = [];
-    for (let i = 0; i < validRows.length; i += BATCH_SIZE) {
-      const batch = validRows.slice(i, i + BATCH_SIZE);
+    const size = sendEmail ? EMAIL_BATCH_SIZE : BATCH_SIZE;
+    for (let i = 0; i < validRows.length; i += size) {
+      const batch = validRows.slice(i, i + size);
       const { data, error } = await supabase.functions.invoke("import-students", {
         body: {
           students: batch.map(({ nome, email, tipo, acesso_ate }) => ({ nome, email, tipo, acesso_ate })),
@@ -76,7 +95,7 @@ const ImportarAlunas = () => {
       } else {
         all.push(...(data.results as ImportResult[]));
       }
-      setProgress({ done: Math.min(i + BATCH_SIZE, validRows.length), total: validRows.length });
+      setProgress({ done: Math.min(i + size, validRows.length), total: validRows.length });
       setResults([...all]);
     }
     setImporting(false);
@@ -140,11 +159,11 @@ const ImportarAlunas = () => {
               onChange={(e) => setSendEmail(e.target.checked)}
               className="w-4 h-4 accent-[hsl(var(--primary))]"
             />
-            Enviar e-mail de criar senha
+            Enviar e-mail de boas-vindas com o link de criar senha
           </label>
           {sendEmail && (
             <p role="alert" className="text-sm font-semibold text-destructive">
-              Atenção: vai enviar e-mail real para todas as alunas da lista.
+              Atenção: vai enviar e-mail real para todas as alunas da lista. Quem já recebeu o e-mail de boas-vindas não recebe de novo.
             </p>
           )}
 
@@ -169,6 +188,36 @@ const ImportarAlunas = () => {
             <p className="text-sm text-muted-foreground">
               Importação concluída. Para importar outra lista, cole o novo CSV e clique em Pré-visualizar.
             </p>
+          )}
+        </section>
+
+        <section className="bg-card rounded-2xl border border-border p-6 space-y-3">
+          <h2 className="font-display text-2xl text-foreground">Testar o e-mail de migração</h2>
+          <p className="text-sm text-muted-foreground">
+            Manda o e-mail de boas-vindas só para você, com um link de criar senha válido para a sua conta.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <label htmlFor="test-plan" className="text-sm font-semibold text-foreground">Versão</label>
+            <select
+              id="test-plan"
+              value={testPlan}
+              onChange={(e) => setTestPlan(e.target.value as "vitalicia" | "anual")}
+              className="px-3 py-2.5 rounded-xl border border-border bg-background text-foreground text-sm"
+            >
+              <option value="vitalicia">Vitalícia</option>
+              <option value="anual">Anual</option>
+            </select>
+            <button
+              onClick={handleTestEmail}
+              disabled={testing || importing}
+              className="px-5 py-2.5 rounded-xl border border-primary text-primary font-semibold text-sm hover:bg-secondary transition-colors disabled:opacity-50 flex items-center gap-2"
+            >
+              {testing && <Loader2 size={16} className="animate-spin" />}
+              Enviar teste do e-mail de migração para mim
+            </button>
+          </div>
+          {testNotice && (
+            <p role="status" className={`text-sm font-semibold ${testNotice.ok ? "text-foreground" : "text-destructive"}`}>{testNotice.text}</p>
           )}
         </section>
 
