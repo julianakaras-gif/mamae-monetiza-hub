@@ -179,6 +179,7 @@ export type Database = {
           instagram_handle: string | null
           is_admin: boolean
           kiwify_subscription_id: string | null
+          migration_email_sent_at: string | null
           name: string | null
           niche: string | null
           onboarding_completed: boolean
@@ -200,6 +201,7 @@ export type Database = {
           instagram_handle?: string | null
           is_admin?: boolean
           kiwify_subscription_id?: string | null
+          migration_email_sent_at?: string | null
           name?: string | null
           niche?: string | null
           onboarding_completed?: boolean
@@ -220,6 +222,7 @@ export type Database = {
           instagram_handle?: string | null
           is_admin?: boolean
           kiwify_subscription_id?: string | null
+          migration_email_sent_at?: string | null
           name?: string | null
           niche?: string | null
           onboarding_completed?: boolean

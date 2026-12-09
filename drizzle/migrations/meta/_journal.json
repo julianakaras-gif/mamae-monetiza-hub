@@ -15,6 +15,13 @@
       "when": 1796727164484,
       "tag": "0001_kiwify_integration",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796843423086,
+      "tag": "0002_add_migration_email_sent_at",
+      "breakpoints": true
     }
   ]
 }

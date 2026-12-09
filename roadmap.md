@@ -14,3 +14,8 @@
 - [x] Substituir os endereços antigos por https://sejadesperta.lovable.app.
 - [x] Exibir o sol acima do logo no login e na redefinição de senha.
 - [x] Validar as telas e confirmar a ausência dos domínios antigos.
+
+# Importação em lote de alunas
+- [x] Função import-students só para administradora, com regras de acesso testadas.
+- [x] Página /admin/importar com pré-visualização, lotes de 100 e resultado por linha.
+- [ ] Rodar a importação real das alunas antigas (aguarda a Juliana colar a lista).
