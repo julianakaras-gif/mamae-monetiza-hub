@@ -43,7 +43,7 @@ export const template = {
   subject: (data: Record<string, any>) => (typeof data.subject === 'string' && data.subject.trim()) || DEFAULT_SUBJECT,
   displayName: 'Aviso para alunas migradas',
   previewData: {
-    subject: 'Os robôs vão mudar de casa (e você vai junto)',
+    subject: 'Mamãe Monetiza: os robôs vão mudar de casa (e você vai junto)',
     name: 'Ana Silva',
     body: 'Oi, {nome}!\n\nPreciso te contar uma coisa importante.\n\nO que vai acontecer:\n\n- Sexta, 11/12: os robôs saem do ar no ChatGPT.\n- Segunda, 14/12: o desperta. abre.\n\nUm beijo,\n\nJu',
   },

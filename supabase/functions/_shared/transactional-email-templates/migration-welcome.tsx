@@ -12,7 +12,7 @@ interface Props {
 }
 
 const SITE = 'https://sejadesperta.lovable.app'
-const SUBJECT = 'O desperta. está aberto, e seu acesso já está liberado'
+const SUBJECT = 'Mamãe Monetiza: seu acesso ao desperta. está liberado'
 
 const SiteLink = () => <Link href={SITE} style={link}>sejadesperta.lovable.app</Link>
 
@@ -28,7 +28,13 @@ const MigrationWelcomeEmail = ({ name, plan, link: createLink, accessUntil }: Pr
         <Container style={container}>
           <Text style={brand}>desperta.</Text>
           <Text style={text}>{first ? `Oi, ${first}!` : 'Oi!'}</Text>
-          <Text style={text}>Chegou o dia: o desperta. está no ar, e sua conta já está criada.</Text>
+          <Text style={text}>
+            Você está recebendo este e-mail porque é aluna do Método Mamãe Monetiza. Aqui é a Ju, criadora do Método.
+          </Text>
+          <Text style={text}>
+            A OpenAI desligou os GPTs personalizados do ChatGPT em 11/12, e os robôs do Método ganharam uma casa nova: o
+            desperta., um app que eu criei para eles. Hoje ele abriu, e sua conta já está criada.
+          </Text>
           <Text style={text}>
             Clique no botão abaixo para criar sua senha. Depois é só entrar em <SiteLink /> com este mesmo e-mail.
           </Text>

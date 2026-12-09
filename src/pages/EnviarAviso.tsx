@@ -5,14 +5,16 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { useAdmin } from "@/hooks/useAdmin";
 import { supabase } from "@/integrations/supabase/client";
 
-const DEFAULT_SUBJECT = "Os robôs vão mudar de casa (e você vai junto)";
+const DEFAULT_SUBJECT = "Mamãe Monetiza: os robôs vão mudar de casa (e você vai junto)";
 const DEFAULT_BODY = `Oi, {nome}!
+
+Você está recebendo este e-mail porque é aluna do Método Mamãe Monetiza. Aqui é a Ju, criadora do Método.
 
 Preciso te contar uma coisa importante, e quero que você saiba por mim antes de qualquer outra pessoa.
 
 A OpenAI vai desligar os GPTs personalizados do ChatGPT nesta sexta-feira, 11/12. Isso inclui todos os robôs do Método Mamãe Monetiza. Não foi uma decisão minha, mas eu não ia deixar você sem eles.
 
-Nos últimos meses eu construí uma casa nova para os robôs: o desperta., um app só nosso, onde eles não dependem mais do ChatGPT.
+Nos últimos meses eu construí uma casa nova para os robôs do Método: o desperta., um app só nosso, onde eles não dependem mais do ChatGPT.
 
 O que vai acontecer:
 
@@ -21,6 +23,8 @@ O que vai acontecer:
 - Segunda, 14/12: o desperta. abre e você recebe um e-mail para criar sua senha de acesso.
 
 São só o fim de semana de intervalo. Na segunda eu te explico tudo, inclusive quanto tempo de acesso você tem.
+
+Fica de olho: o e-mail de segunda vai chegar com o nome desperta. no remetente. Se não aparecer na caixa de entrada, procure no spam ou em promoções.
 
 Um beijo,
 
