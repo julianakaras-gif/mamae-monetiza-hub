@@ -1,4 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import Anthropic from "npm:@anthropic-ai/sdk";
+import { buildAnthropicMessages, describeAiError, pickProvider } from "../_shared/ai-messages.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -3330,7 +3332,7 @@ Deno.serve(async (req) => {
     // Check subscription status
     const { data: profile } = await userClient
       .from("profiles")
-      .select("subscription_status, access_until")
+      .select("subscription_status, access_until, is_admin")
       .eq("id", userId)
       .single();
     const accessExpired = !!profile?.access_until && new Date(profile.access_until).getTime() <= Date.now();
@@ -3537,6 +3539,7 @@ Deno.serve(async (req) => {
 
     const messages = [{ role: "system", content: systemPrompt }, ...safeHistory, { role: "user", content: message }];
 
+    let sofiaNote: string | null = null;
     // === SOFIA: calcula trilha a partir das tags [[Qn:x]] salvas no histórico ===
     if (agent_id === "sofia") {
       const rawAll = historyArray.map((m: any) => String(m.content || "")).join("\n");
@@ -3550,6 +3553,7 @@ Deno.serve(async (req) => {
       const completo = [1, 2, 3, 4, 5, 6].every((q) => respostas[q]);
       if (completo && !jaCalculado) {
         const { trilha, motivos } = calcularTrilhaSofia(respostas);
+        sofiaNote = `RESULTADO_CALCULADO: trilha=${trilha}, motivos=${JSON.stringify(motivos)}. Use exatamente esses dados pra montar a revelação pra aluna. Não recalcule, não invente outro motivo.`;
         messages.push({
           role: "system",
           content: `RESULTADO_CALCULADO: trilha=${trilha}, motivos=${JSON.stringify(motivos)}. Use exatamente esses dados pra montar a revelação pra aluna. Não recalcule, não invente outro motivo.`,
@@ -3558,7 +3562,13 @@ Deno.serve(async (req) => {
     }
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) {
+    const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY");
+    const AI_MODEL = Deno.env.get("AI_MODEL") || "claude-haiku-5-5";
+    const GATEWAY_MODEL = "google/gemini-3-flash-preview";
+    const useAnthropic =
+      pickProvider(Deno.env.get("AI_PROVIDER"), !!ANTHROPIC_API_KEY, profile?.is_admin === true) === "anthropic";
+
+    if (!LOVABLE_API_KEY && !useAnthropic) {
       return new Response(JSON.stringify({ error: "LOVABLE_API_KEY is not configured" }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -3576,113 +3586,219 @@ Deno.serve(async (req) => {
       body: JSON.stringify({ session_id, role: "user", content: message }),
     });
 
-    // Call Lovable AI Gateway (OpenAI-compatible) with streaming
-    const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Lovable-API-Key": LOVABLE_API_KEY,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
-        messages,
-        stream: true,
-      }),
-    });
+    type AiMeta = { provider: "anthropic" | "lovable"; model: string; usage?: any; stop_reason?: string | null };
 
-    if (!aiResponse.ok) {
-      if (aiResponse.status === 429) {
-        return new Response(JSON.stringify({ error: "Muitas requisições. Aguarde um momento e tente novamente." }), {
-          status: 429,
+    const logUsage = (meta: AiMeta, extra: Record<string, unknown> = {}) =>
+      console.log(
+        JSON.stringify({
+          ai: "chat",
+          agent_id,
+          provider: meta.provider,
+          model: meta.model,
+          input_tokens: meta.usage?.input_tokens ?? meta.usage?.prompt_tokens ?? null,
+          output_tokens: meta.usage?.output_tokens ?? meta.usage?.completion_tokens ?? null,
+          cache_read_input_tokens: meta.usage?.cache_read_input_tokens ?? null,
+          cache_creation_input_tokens: meta.usage?.cache_creation_input_tokens ?? null,
+          stop_reason: meta.stop_reason ?? null,
+          ...extra,
+        }),
+      );
+
+    // Anthropic: prompt fixo do robô no system (com cache); contexto variável vai nas mensagens.
+    async function* anthropicText(meta: AiMeta): AsyncGenerator<string> {
+      const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY!, maxRetries: 0 });
+      const stream = client.messages.stream({
+        model: AI_MODEL,
+        max_tokens: 4096,
+        system: [{ type: "text", text: systemPromptBase, cache_control: { type: "ephemeral" } }],
+        messages: buildAnthropicMessages(contextSection, safeHistory, message, sofiaNote),
+        output_config: { effort: "low" },
+      } as any);
+      for await (const ev of stream as any) {
+        if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta" && ev.delta.text) {
+          yield ev.delta.text as string;
+        }
+      }
+      const final = await stream.finalMessage();
+      meta.usage = final.usage;
+      meta.stop_reason = final.stop_reason;
+      meta.model = final.model || meta.model;
+    }
+
+    // Reserva: Lovable AI Gateway (OpenAI-compatible), como sempre funcionou.
+    async function* gatewayText(meta: AiMeta): AsyncGenerator<string> {
+      if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
+      const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Lovable-API-Key": LOVABLE_API_KEY,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: GATEWAY_MODEL,
+          messages,
+          stream: true,
+        }),
+      });
+      if (!aiResponse.ok) {
+        const errText = await aiResponse.text();
+        const err = new Error(errText.slice(0, 300)) as Error & { status?: number };
+        err.status = aiResponse.status;
+        throw err;
+      }
+      const reader = aiResponse.body!.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) return;
+        buffer += decoder.decode(value, { stream: true });
+        let newlineIndex: number;
+        while ((newlineIndex = buffer.indexOf("\n")) !== -1) {
+          let line = buffer.slice(0, newlineIndex);
+          buffer = buffer.slice(newlineIndex + 1);
+          if (line.endsWith("\r")) line = line.slice(0, -1);
+          if (!line.startsWith("data: ")) continue;
+          const jsonStr = line.slice(6).trim();
+          if (jsonStr === "[DONE]" || !jsonStr) continue;
+          try {
+            const parsed = JSON.parse(jsonStr);
+            if (parsed.usage) meta.usage = parsed.usage;
+            const text = parsed.choices?.[0]?.delta?.content;
+            if (text) yield text as string;
+          } catch {
+            /* partial JSON */
+          }
+        }
+      }
+    }
+
+    // Espera o primeiro trecho antes de responder: se a Anthropic falhar antes de começar, cai na reserva.
+    let meta: AiMeta = { provider: "lovable", model: GATEWAY_MODEL };
+    let gen: AsyncGenerator<string> | null = null;
+    let first: IteratorResult<string> | null = null;
+    let fallbackReason: string | null = null;
+
+    if (useAnthropic) {
+      const aMeta: AiMeta = { provider: "anthropic", model: AI_MODEL };
+      const aGen = anthropicText(aMeta);
+      try {
+        first = await aGen.next();
+        if (first.done) throw new Error(aMeta.stop_reason === "refusal" ? "refusal" : "resposta vazia");
+        meta = aMeta;
+        gen = aGen;
+      } catch (e) {
+        fallbackReason = describeAiError(e);
+        console.error("Anthropic falhou, usando a reserva (Lovable AI):", fallbackReason);
+      }
+    }
+
+    if (!gen) {
+      meta = { provider: "lovable", model: GATEWAY_MODEL };
+      gen = gatewayText(meta);
+      try {
+        first = await gen.next();
+      } catch (e) {
+        const status = (e as { status?: number })?.status;
+        console.error("Lovable AI error:", status, describeAiError(e));
+        if (status === 429) {
+          return new Response(JSON.stringify({ error: "Muitas requisições. Aguarde um momento e tente novamente." }), {
+            status: 429,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        return new Response(JSON.stringify({ error: "Erro ao conectar com a IA" }), {
+          status: 500,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      const errText = await aiResponse.text();
-      console.error("Lovable AI error:", aiResponse.status, errText);
-      return new Response(JSON.stringify({ error: "Erro ao conectar com a IA" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
     }
 
-    // Stream Lovable AI Gateway SSE response
-    const reader = aiResponse.body!.getReader();
-    const decoder = new TextDecoder();
+    // Mesmo formato SSE de sempre para a tela: data: {"text": "..."} e data: [DONE]
     const encoder = new TextEncoder();
     let fullResponse = "";
-    let buffer = "";
-    const tagFilter = new TagStreamFilter();
+    let tagFilter = new TagStreamFilter();
 
     const readable = new ReadableStream({
-      async pull(controller) {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) {
-            // Flush any remaining text that was held while waiting for a tag close
-            const flushed = tagFilter.flush();
-            if (flushed) {
-              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text: flushed })}\n\n`));
-            }
-            // SOFIA: grava a trilha confirmada no projeto
-            if (agent_id === "sofia" && project_id && fullResponse) {
-              const tm = fullResponse.match(/\[\[\s*TRILHA_CONFIRMADA\s*:\s*(af|ugc|pp|dk)\s*\]\]/i);
-              if (tm) {
-                try {
-                  await fetch(`${supabaseUrl}/rest/v1/projects?id=eq.${project_id}&user_id=eq.${userId}`, {
-                    method: "PATCH",
-                    headers: {
-                      apikey: supabaseServiceKey,
-                      Authorization: `Bearer ${supabaseServiceKey}`,
-                      "Content-Type": "application/json",
-                    },
-                    body: JSON.stringify({ trilha: tm[1].toLowerCase() }),
-                  });
-                } catch (e) {
-                  console.error("sofia trilha patch error:", e);
-                }
-              }
-            }
-            // Save assistant response (with raw markers intact)
-            if (fullResponse) {
-              await fetch(`${supabaseUrl}/rest/v1/messages`, {
-                method: "POST",
+      async start(controller) {
+        const send = (chunk: string) => {
+          try {
+            controller.enqueue(encoder.encode(chunk));
+          } catch {
+            /* a aluna fechou a tela; segue para salvar a resposta */
+          }
+        };
+        const emit = (text: string) => {
+          fullResponse += text;
+          const filtered = tagFilter.push(text);
+          if (filtered) send(`data: ${JSON.stringify({ text: filtered })}\n\n`);
+        };
+
+        try {
+          let cur = first!;
+          while (!cur.done) {
+            emit(cur.value);
+            cur = await gen!.next();
+          }
+          // Recusa da Anthropic depois de já ter começado: descarta o trecho e refaz pela reserva.
+          if (meta.provider === "anthropic" && meta.stop_reason === "refusal") {
+            logUsage(meta, { discarded: true });
+            fallbackReason = "refusal";
+            fullResponse = "";
+            tagFilter = new TagStreamFilter();
+            send(`data: ${JSON.stringify({ text: "\n\n" })}\n\n`);
+            meta = { provider: "lovable", model: GATEWAY_MODEL };
+            for await (const t of gatewayText(meta)) emit(t);
+          }
+        } catch (e) {
+          console.error("chat stream error:", meta.provider, describeAiError(e));
+        }
+
+        // Flush any remaining text that was held while waiting for a tag close
+        const flushed = tagFilter.flush();
+        if (flushed) send(`data: ${JSON.stringify({ text: flushed })}\n\n`);
+
+        // SOFIA: grava a trilha confirmada no projeto
+        if (agent_id === "sofia" && project_id && fullResponse) {
+          const tm = fullResponse.match(/\[\[\s*TRILHA_CONFIRMADA\s*:\s*(af|ugc|pp|dk)\s*\]\]/i);
+          if (tm) {
+            try {
+              await fetch(`${supabaseUrl}/rest/v1/projects?id=eq.${project_id}&user_id=eq.${userId}`, {
+                method: "PATCH",
                 headers: {
                   apikey: supabaseServiceKey,
                   Authorization: `Bearer ${supabaseServiceKey}`,
                   "Content-Type": "application/json",
                 },
-                body: JSON.stringify({ session_id, role: "assistant", content: fullResponse }),
+                body: JSON.stringify({ trilha: tm[1].toLowerCase() }),
               });
-            }
-            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-            controller.close();
-            return;
-          }
-
-          buffer += decoder.decode(value, { stream: true });
-          let newlineIndex: number;
-          while ((newlineIndex = buffer.indexOf("\n")) !== -1) {
-            let line = buffer.slice(0, newlineIndex);
-            buffer = buffer.slice(newlineIndex + 1);
-            if (line.endsWith("\r")) line = line.slice(0, -1);
-            if (!line.startsWith("data: ")) continue;
-            const jsonStr = line.slice(6).trim();
-            if (jsonStr === "[DONE]") continue;
-            if (!jsonStr) continue;
-            try {
-              const parsed = JSON.parse(jsonStr);
-              const text = parsed.choices?.[0]?.delta?.content;
-              if (text) {
-                fullResponse += text;
-                const filtered = tagFilter.push(text);
-                if (filtered) {
-                  controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text: filtered })}\n\n`));
-                }
-              }
-            } catch {
-              /* partial JSON */
+            } catch (e) {
+              console.error("sofia trilha patch error:", e);
             }
           }
+        }
+        // Save assistant response (with raw markers intact)
+        if (fullResponse) {
+          try {
+            await fetch(`${supabaseUrl}/rest/v1/messages`, {
+              method: "POST",
+              headers: {
+                apikey: supabaseServiceKey,
+                Authorization: `Bearer ${supabaseServiceKey}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ session_id, role: "assistant", content: fullResponse }),
+            });
+          } catch (e) {
+            console.error("save assistant message error:", e);
+          }
+        }
+        logUsage(meta, fallbackReason ? { fallback_reason: fallbackReason } : {});
+        send("data: [DONE]\n\n");
+        try {
+          controller.close();
+        } catch {
+          /* já fechado */
         }
       },
     });

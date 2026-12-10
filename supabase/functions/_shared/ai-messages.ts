@@ -1,0 +1,46 @@
+// Regras puras (sem imports do Deno) para montar a conversa enviada à Anthropic.
+// A API exige: começar por "user", alternar user/assistant e terminar em "user" (sem prefill).
+
+export type Turn = { role: "user" | "assistant"; content: string };
+
+export const CONVERSATION_START = "(início da conversa)";
+
+export function buildAnthropicMessages(
+  context: string,
+  history: Turn[],
+  userMessage: string,
+  note?: string | null,
+): Turn[] {
+  const turns: Turn[] = [];
+  // O contexto variável (projeto, etapas anteriores) vai aqui, depois do ponto de cache do system.
+  if (context.trim()) turns.push({ role: "user", content: context.trim() });
+  for (const h of history) {
+    if (h.content.trim()) turns.push({ role: h.role, content: h.content });
+  }
+  turns.push({ role: "user", content: note ? `${userMessage}\n\n${note}` : userMessage });
+
+  const merged: Turn[] = [];
+  for (const t of turns) {
+    const last = merged[merged.length - 1];
+    if (last && last.role === t.role) last.content += `\n\n${t.content}`;
+    else merged.push({ ...t });
+  }
+  if (merged[0].role === "assistant") merged.unshift({ role: "user", content: CONVERSATION_START });
+  return merged;
+}
+
+// Qual provedor atende esta chamada. AI_PROVIDER: "anthropic" (padrão), "lovable" ou "teste"
+// ("teste" = Anthropic só para contas de administradora; as demais seguem no Gemini).
+export function pickProvider(setting: string | undefined, hasAnthropicKey: boolean, isAdmin: boolean): "anthropic" | "lovable" {
+  const s = (setting || "anthropic").trim().toLowerCase();
+  if (!hasAnthropicKey) return "lovable";
+  if (s === "anthropic") return "anthropic";
+  if (s === "teste" && isAdmin) return "anthropic";
+  return "lovable";
+}
+
+export function describeAiError(e: unknown): string {
+  const anyE = e as { status?: number; message?: string } | null;
+  const status = anyE?.status ? `${anyE.status} ` : "";
+  return (status + (anyE?.message || String(e))).slice(0, 300);
+}

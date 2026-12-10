@@ -1,4 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import Anthropic from "npm:@anthropic-ai/sdk";
+import { describeAiError, pickProvider } from "../_shared/ai-messages.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -43,7 +45,7 @@ Deno.serve(async (req) => {
     // Check subscription status
     const { data: profile } = await userClient
       .from("profiles")
-      .select("subscription_status, access_until")
+      .select("subscription_status, access_until, is_admin")
       .eq("id", userId)
       .single();
     const accessExpired = !!profile?.access_until && new Date(profile.access_until).getTime() <= Date.now();
@@ -79,7 +81,12 @@ Deno.serve(async (req) => {
     }
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) {
+    const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY");
+    const AI_MODEL = Deno.env.get("AI_MODEL") || "claude-haiku-5-5";
+    const GATEWAY_MODEL = "google/gemini-3-flash-preview";
+    const useAnthropic =
+      pickProvider(Deno.env.get("AI_PROVIDER"), !!ANTHROPIC_API_KEY, profile?.is_admin === true) === "anthropic";
+    if (!LOVABLE_API_KEY && !useAnthropic) {
       return new Response(JSON.stringify({ error: "LOVABLE_API_KEY not configured" }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -113,41 +120,88 @@ Deno.serve(async (req) => {
       .map((m: any) => m.content)
       .join("\n\n");
 
-    // Generate structured summary via Lovable AI Gateway (OpenAI-compatible)
-    const summaryRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Lovable-API-Key": LOVABLE_API_KEY,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
-        messages: [
-          {
-            role: "user",
-            content: `Você é um assistente de síntese. Abaixo está a conversa que o agente "${safeAgentLabel}" teve com uma aluna. Crie um resumo estruturado em tópicos com os principais outputs e decisões tomadas. Este resumo será usado como contexto por outros agentes. Seja objetivo e preciso.\n\nCONVERSA:\n${assistantContent}\n\nRESUMO ESTRUTURADO:`,
-          },
-        ],
-      }),
-    });
+    const summaryPrompt = `Você é um assistente de síntese. Abaixo está a conversa que o agente "${safeAgentLabel}" teve com uma aluna. Crie um resumo estruturado em tópicos com os principais outputs e decisões tomadas. Este resumo será usado como contexto por outros agentes. Seja objetivo e preciso.\n\nCONVERSA:\n${assistantContent}\n\nRESUMO ESTRUTURADO:`;
 
-    if (!summaryRes.ok) {
-      const errText = await summaryRes.text();
-      console.error("Summary AI error:", summaryRes.status, errText);
-      const errorMessage =
-        summaryRes.status === 402
-          ? "Créditos da IA esgotados. Adicione créditos ao workspace para continuar."
-          : summaryRes.status === 429
-            ? "Muitas requisições. Aguarde um momento e tente novamente."
-            : "Erro ao gerar resumo";
-      return new Response(JSON.stringify({ error: errorMessage }), {
-        status: summaryRes.status === 429 ? 429 : 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const logUsage = (provider: string, model: string, usage: any, extra: Record<string, unknown> = {}) =>
+      console.log(
+        JSON.stringify({
+          ai: "complete-agent",
+          agent_id,
+          provider,
+          model,
+          input_tokens: usage?.input_tokens ?? usage?.prompt_tokens ?? null,
+          output_tokens: usage?.output_tokens ?? usage?.completion_tokens ?? null,
+          cache_read_input_tokens: usage?.cache_read_input_tokens ?? null,
+          cache_creation_input_tokens: usage?.cache_creation_input_tokens ?? null,
+          ...extra,
+        }),
+      );
+
+    let summaryText = "";
+    let fallbackReason: string | null = null;
+
+    if (useAnthropic) {
+      try {
+        const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY!, maxRetries: 1 });
+        const res: any = await client.messages.create({
+          model: AI_MODEL,
+          max_tokens: 4096,
+          messages: [{ role: "user", content: summaryPrompt }],
+          output_config: { effort: "medium" },
+        } as any);
+        if (res.stop_reason === "refusal") throw new Error("refusal");
+        summaryText = (res.content || [])
+          .filter((b: any) => b.type === "text")
+          .map((b: any) => b.text)
+          .join("");
+        if (!summaryText.trim()) throw new Error("resposta vazia");
+        logUsage("anthropic", res.model || AI_MODEL, res.usage, { stop_reason: res.stop_reason });
+      } catch (e) {
+        summaryText = "";
+        fallbackReason = describeAiError(e);
+        console.error("Anthropic falhou, usando a reserva (Lovable AI):", fallbackReason);
+      }
     }
 
-    const summaryData = await summaryRes.json();
-    const summaryText = summaryData.choices?.[0]?.message?.content || "";
+    if (!summaryText) {
+      if (!LOVABLE_API_KEY) {
+        return new Response(JSON.stringify({ error: "Erro ao gerar resumo" }), {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      // Reserva: Lovable AI Gateway (OpenAI-compatible), como sempre funcionou.
+      const summaryRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Lovable-API-Key": LOVABLE_API_KEY,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: GATEWAY_MODEL,
+          messages: [{ role: "user", content: summaryPrompt }],
+        }),
+      });
+
+      if (!summaryRes.ok) {
+        const errText = await summaryRes.text();
+        console.error("Summary AI error:", summaryRes.status, errText);
+        const errorMessage =
+          summaryRes.status === 402
+            ? "Créditos da IA esgotados. Adicione créditos ao workspace para continuar."
+            : summaryRes.status === 429
+              ? "Muitas requisições. Aguarde um momento e tente novamente."
+              : "Erro ao gerar resumo";
+        return new Response(JSON.stringify({ error: errorMessage }), {
+          status: summaryRes.status === 429 ? 429 : 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const summaryData = await summaryRes.json();
+      summaryText = summaryData.choices?.[0]?.message?.content || "";
+      logUsage("lovable", GATEWAY_MODEL, summaryData.usage, fallbackReason ? { fallback_reason: fallbackReason } : {});
+    }
 
     const projectOutputFilter = project_id ? `project_id=eq.${project_id}` : `project_id=is.null`;
 
