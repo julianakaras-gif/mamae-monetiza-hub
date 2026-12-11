@@ -1,82 +1,28 @@
-// Ordem das etapas de cada trilha e regra de desbloqueio, usadas pela tela e pelo servidor.
-// Sem imports do Deno, para o Vitest exercitar o mesmo código.
-// A ordem aqui espelha TRILHAS em src/data/agents.ts (um teste garante que as duas listas batem).
+// Regra de desbloqueio aplicada pelo servidor, a partir do conteúdo das trilhas (só no servidor).
+import { TRILHAS } from "./trilha-defs.ts";
+import { groupSteps, isFreeAgent, stepStatus, type ProgressRow, type StepStatus, type TrilhaDef, type TrilhaId } from "./trilha-rules.ts";
 
-export type TrilhaId = "af" | "ugc" | "pp" | "dk";
-export type StepStatus = "locked" | "unlocked" | "completed" | "skipped";
-export type ProgressRow = { agent_id: string; completed?: boolean | null; skipped?: boolean | null };
-
-// Sofia (diagnóstico) e Serena (apoio) ficam sempre liberadas e não fazem parte de nenhuma trilha.
-export const FREE_AGENTS: readonly string[] = ["sofia", "serena"];
-
-// Um item em lista é uma etapa com escolha de um só robô (Lira, Noa ou Eron).
-export const TRILHA_ORDER: Record<TrilhaId, Array<string | string[]>> = {
-  af: ["bia", "alice", "kaia", "lumi", "nara", "kaena", "maia", "malu", "nina", "alana", "liora", "petra", "luna", "lucca", "vera", "luli"],
-  ugc: ["manu", "manu", "manu", "manu", "maia", "alice", "luli", "petra", "kaia", "lumi", "nara", "malu", "liora", "lucca"],
-  pp: ["clara", "aya", "talia", "alice", ["lira", "noa", "eron"], "kaia", "lumi", "nara", "kaena", "maia", "malu", "nina", "alana", "lucca", "petra", "liora", "luna", "vera", "cora"],
-  dk: ["bill", "bill", "luli", "bia", "maia", "malu", "liora", "luna", "lucca"],
-};
+export { groupSteps, isFreeAgent, stepStatus };
+export type { ProgressRow, StepStatus, TrilhaId };
 
 export function isTrilhaId(value: unknown): value is TrilhaId {
-  return typeof value === "string" && Object.prototype.hasOwnProperty.call(TRILHA_ORDER, value);
-}
-
-export function isFreeAgent(agentId: string): boolean {
-  return FREE_AGENTS.includes(agentId);
-}
-
-/**
- * Agrupa os passos em etapas: passos seguidos com o mesmo robô (ex.: Manu 4x) são uma
- * conversa só, e um passo com alternativas vira uma etapa com os robôs das opções juntos.
- */
-export function groupSteps(passos: Array<{ agentId: string; alternativas?: Array<{ agentId: string }> }>): string[][] {
-  const nodes: string[][] = [];
-  for (const passo of passos) {
-    const ids = passo.alternativas ? passo.alternativas.map((a) => a.agentId) : [passo.agentId];
-    const last = nodes[nodes.length - 1];
-    if (last && !passo.alternativas && last.length === 1 && last[0] === ids[0]) continue;
-    nodes.push(ids);
-  }
-  return nodes;
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(TRILHAS, value);
 }
 
 export function trilhaNodes(trilhaId: TrilhaId | null | undefined): string[][] {
-  if (!isTrilhaId(trilhaId)) return [];
-  return groupSteps(
-    TRILHA_ORDER[trilhaId].map((item) =>
-      Array.isArray(item) ? { agentId: item[0], alternativas: item.map((agentId) => ({ agentId })) } : { agentId: item },
-    ),
-  );
+  return isTrilhaId(trilhaId) ? groupSteps(TRILHAS[trilhaId].passos) : [];
 }
 
 export function isTrailAgent(agentId: string): boolean {
-  return (Object.keys(TRILHA_ORDER) as TrilhaId[]).some((id) => trilhaNodes(id).some((n) => n.includes(agentId)));
+  return (Object.keys(TRILHAS) as TrilhaId[]).some((id) => trilhaNodes(id).some((n) => n.includes(agentId)));
 }
 
-/** Situação de um robô dentro das etapas de uma trilha. É a regra que a tela mostra e que o servidor exige. */
-export function stepStatus(
-  nodes: string[][],
-  agentId: string,
-  completed: ReadonlySet<string>,
-  skipped: ReadonlySet<string>,
-  isAdmin = false,
-): StepStatus {
-  if (completed.has(agentId)) return "completed";
-  if (skipped.has(agentId)) return "skipped";
-
-  const nodeIndex = nodes.findIndex((n) => n.includes(agentId));
-  if (nodeIndex === -1) return "locked";
-
-  // Administradora vê todos os robôs da trilha liberados, para testar.
-  if (isAdmin) return "unlocked";
-
-  const isDone = (id: string) => completed.has(id) || skipped.has(id);
-  const node = nodes[nodeIndex];
-  // Escolha de um: se outra opção da mesma etapa já foi feita ou pulada, esta fica bloqueada.
-  if (node.length > 1 && node.some((id) => id !== agentId && isDone(id))) return "locked";
-
-  if (nodeIndex === 0) return "unlocked";
-  return nodes[nodeIndex - 1].some(isDone) ? "unlocked" : "locked";
+/** Trilhas que a pessoa pode receber: as dos próprios projetos; administradora recebe todas. */
+export function trilhasFor(projectTrilhas: unknown[], isAdmin: boolean): Partial<Record<TrilhaId, TrilhaDef>> {
+  const ids = isAdmin ? (Object.keys(TRILHAS) as TrilhaId[]) : [...new Set(projectTrilhas.filter(isTrilhaId))];
+  const out: Partial<Record<TrilhaId, TrilhaDef>> = {};
+  for (const id of ids) out[id] = TRILHAS[id];
+  return out;
 }
 
 function statusFor(agentId: string, trilhaId: unknown, rows: ProgressRow[]): StepStatus {

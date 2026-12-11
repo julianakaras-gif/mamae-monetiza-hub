@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, Fragment } from "react";
 import { useNavigate } from "react-router-dom";
 import { Info, FolderOpen } from "lucide-react";
 import { toast } from "sonner";
-import { TRILHAS, findAgent, type TrilhaId, type TrilhaDef, type TrilhaAlternativa } from "@/data/agents";
+import { TRILHA_LABELS, findAgent, type TrilhaId, type TrilhaDef, type TrilhaAlternativa } from "@/data/agents";
+import { useTrilhas } from "@/hooks/useTrilhas";
 import { useAgentProgress } from "@/hooks/useAgentProgress";
 import { useProject } from "@/hooks/useProject";
 import { useOnboarding } from "@/hooks/useOnboarding";
@@ -71,7 +72,8 @@ const Trilha = () => {
 
   const projectTrilhaId = (activeProject as any)?.trilha as TrilhaId | undefined;
   const trilhaId = isAdmin && previewTrilhaId ? previewTrilhaId : projectTrilhaId;
-  const trilha = trilhaId ? TRILHAS[trilhaId] : undefined;
+  const { trilhas } = useTrilhas();
+  const trilha = trilhaId ? trilhas[trilhaId] : undefined;
   const nodes = useMemo(() => buildRenderNodes(trilha), [trilha]);
 
   // Guard: never render Trilha without an active project
@@ -179,7 +181,7 @@ const Trilha = () => {
         {/* As 4 trilhas do método: só a escolhida está desbloqueada */}
         <div className="flex flex-wrap gap-2 mb-6">
           {TODAS_TRILHAS.map((id) => {
-            const t = TRILHAS[id];
+            const t = TRILHA_LABELS[id];
             const isActive = id === trilhaId;
             return (
               <button
@@ -213,7 +215,7 @@ const Trilha = () => {
         {isAdmin && previewTrilhaId && previewTrilhaId !== projectTrilhaId && (
           <div className="mb-4 p-3 rounded-lg bg-secondary border border-border text-foreground text-xs flex items-center justify-between">
             <span>
-              Modo prévia (admin): mostrando a trilha <strong>{TRILHAS[previewTrilhaId].nome}</strong>, não é a trilha real deste projeto.
+              Modo prévia (admin): mostrando a trilha <strong>{TRILHA_LABELS[previewTrilhaId].nome}</strong>, não é a trilha real deste projeto.
             </span>
             <button
               onClick={() => setPreviewTrilhaId(null)}

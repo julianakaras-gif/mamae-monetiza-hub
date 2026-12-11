@@ -1,15 +1,36 @@
 import { describe, expect, it } from "vitest";
-import { TRILHAS, getTrilhaNodes, type TrilhaId } from "@/data/agents";
-import { canSkipAgent, canUseAgent, trilhaNodes } from "../../supabase/functions/_shared/trilhas";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { canSkipAgent, canUseAgent, trilhaNodes, trilhasFor } from "../../supabase/functions/_shared/trilhas";
 
 const done = (id: string) => ({ agent_id: id, completed: true, skipped: false });
 const skip = (id: string) => ({ agent_id: id, completed: false, skipped: true });
 
-describe("ordem das etapas no servidor", () => {
-  it("é a mesma que a tela mostra, em todas as trilhas", () => {
-    for (const id of Object.keys(TRILHAS) as TrilhaId[]) {
-      expect(trilhaNodes(id)).toEqual(getTrilhaNodes(id));
-    }
+describe("conteúdo das trilhas só no servidor", () => {
+  it("o app não importa a lista de etapas (só os testes importam)", () => {
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) {
+          if (name !== "test") walk(path);
+        } else if (/\.(ts|tsx)$/.test(name)) files.push(path);
+      }
+    };
+    walk(join(process.cwd(), "src"));
+    const offenders = files.filter((f) => /_shared\/(trilhas|trilha-defs)["']/.test(readFileSync(f, "utf8")));
+    expect(offenders).toEqual([]);
+  });
+
+  it("a aluna recebe só as trilhas dos próprios projetos; a administradora recebe todas", () => {
+    expect(Object.keys(trilhasFor(["pp", null, "pp"], false))).toEqual(["pp"]);
+    expect(Object.keys(trilhasFor([], false))).toEqual([]);
+    expect(Object.keys(trilhasFor(["xx"], false))).toEqual([]);
+    expect(Object.keys(trilhasFor([], true)).sort()).toEqual(["af", "dk", "pp", "ugc"]);
+  });
+
+  it("mantém o número de etapas de cada trilha", () => {
+    expect(["af", "ugc", "pp", "dk"].map((id) => trilhaNodes(id as never).length)).toEqual([16, 11, 19, 8]);
   });
 });
 

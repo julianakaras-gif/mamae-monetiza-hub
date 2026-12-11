@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { accessUntilLabel, cancelMode, planDisplay, planLabel } from "@/lib/planInfo";
 import { countTrilhaProgress } from "@/data/agents";
+import { trilhaNodes } from "../../supabase/functions/_shared/trilhas";
 import { businessContext } from "../../supabase/functions/_shared/ai-messages";
 
 describe("Meu plano", () => {
@@ -42,9 +43,9 @@ describe("progresso do projeto em etapas", () => {
       { agent_id: "maia", completed: false, skipped: true },
       { agent_id: "alice", completed: false, skipped: false },
     ];
-    expect(countTrilhaProgress("ugc", rows)).toEqual({ done: 2, total: 11 });
-    expect(countTrilhaProgress("af", [])).toEqual({ done: 0, total: 16 });
-    expect(countTrilhaProgress(null, rows)).toEqual({ done: 0, total: 0 });
+    expect(countTrilhaProgress(trilhaNodes("ugc"), rows)).toEqual({ done: 2, total: 11 });
+    expect(countTrilhaProgress(trilhaNodes("af"), [])).toEqual({ done: 0, total: 16 });
+    expect(countTrilhaProgress(trilhaNodes(null), rows)).toEqual({ done: 0, total: 0 });
   });
 });
 

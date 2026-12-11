@@ -8,6 +8,11 @@ const state = vi.hoisted(() => ({ user: { id: "student" }, projectId: "one", row
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: state.user }) }));
 vi.mock("@/hooks/useAdmin", () => ({ useAdmin: () => ({ isAdmin: false }) }));
 vi.mock("@/hooks/useProject", () => ({ useProject: () => ({ activeProjectId: state.projectId, activeProject: { trilha: "pp" } }) }));
+vi.mock("@/hooks/useTrilhas", async () => {
+  const { trilhaNodes } = await import("../../supabase/functions/_shared/trilhas");
+  const nodesOf = (id: string) => trilhaNodes(id as never);
+  return { useTrilhas: () => ({ nodesOf, trilhas: {}, loading: false }) };
+});
 vi.mock("@/contexts/AgentProgressContext", () => ({ useRealtimeProgress: () => ({ realtimeCompleted: new Set() }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (table: string) => {
   const query = { select: () => query, eq: () => query,

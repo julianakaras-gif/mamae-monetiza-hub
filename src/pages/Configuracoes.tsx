@@ -5,7 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useProject } from "@/hooks/useProject";
 import { useAdmin } from "@/hooks/useAdmin";
-import { countTrilhaProgress, type TrilhaId } from "@/data/agents";
+import { countTrilhaProgress } from "@/data/agents";
+import { useTrilhas } from "@/hooks/useTrilhas";
 import { accessUntilLabel, cancelMode, planDisplay } from "@/lib/planInfo";
 import { useMessageUsage } from "@/hooks/useMessageUsage";
 import { usageLabel, usagePercent } from "@/lib/messageUsage";
@@ -21,6 +22,7 @@ import {
 const Configuracoes = () => {
   const { user, profile, signOut } = useAuth();
   const { projects, activeProjectId, createProject } = useProject();
+  const { nodesOf } = useTrilhas();
   const { isAdmin } = useAdmin();
   const navigate = useNavigate();
 
@@ -261,7 +263,7 @@ const Configuracoes = () => {
                 </div>
                 <p style={{ fontSize: 13, color: "hsl(var(--muted-foreground))" }}>
                   {(() => {
-                    const { done, total } = countTrilhaProgress(project.trilha as TrilhaId | null, projectProgress[project.id] || []);
+                    const { done, total } = countTrilhaProgress(nodesOf(project.trilha), projectProgress[project.id] || []);
                     return total > 0 ? `${done} de ${total} etapas` : "Trilha ainda não definida";
                   })()}
                 </p>

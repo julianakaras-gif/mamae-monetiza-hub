@@ -4,7 +4,8 @@ import { Plus, FolderOpen, ChevronRight, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useProject } from "@/hooks/useProject";
-import { TRILHAS, countTrilhaProgress, type TrilhaId } from "@/data/agents";
+import { TRILHA_LABELS, countTrilhaProgress, type TrilhaId } from "@/data/agents";
+import { useTrilhas } from "@/hooks/useTrilhas";
 import { toast } from "sonner";
 
 interface Project {
@@ -13,14 +14,14 @@ interface Project {
   description: string | null;
   created_at: string;
   trilha: TrilhaId | null;
-  doneNodes: number;
-  totalNodes: number;
+  rows: { agent_id: string; completed: boolean; skipped: boolean }[];
 }
 
 const Projetos = () => {
   const { user, readOnly } = useAuth();
   const navigate = useNavigate();
   const { setProject, activeProjectId, loadProjects: reloadProjects } = useProject();
+  const { nodesOf } = useTrilhas();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [newName, setNewName] = useState("");
@@ -50,14 +51,7 @@ const Projetos = () => {
             .select("agent_id, completed, skipped")
             .eq("project_id", p.id);
 
-          const { done: doneNodes, total: totalNodes } = countTrilhaProgress(trilhaId, progressRows || []);
-
-          return {
-            ...p,
-            trilha: trilhaId,
-            doneNodes,
-            totalNodes,
-          };
+          return { ...p, trilha: trilhaId, rows: progressRows || [] };
         })
       );
       setProjects(enriched);
@@ -134,9 +128,10 @@ const Projetos = () => {
       ) : (
         <div className="grid md:grid-cols-2 gap-4">
           {projects.map((p) => {
-            const trilhaInfo = p.trilha ? TRILHAS[p.trilha] : null;
+            const trilhaInfo = p.trilha ? TRILHA_LABELS[p.trilha] : null;
             const isActive = p.id === activeProjectId;
-            const pct = p.totalNodes > 0 ? Math.round((p.doneNodes / p.totalNodes) * 100) : 0;
+            const { done: doneNodes, total: totalNodes } = countTrilhaProgress(nodesOf(p.trilha), p.rows);
+            const pct = totalNodes > 0 ? Math.round((doneNodes / totalNodes) * 100) : 0;
             return (
               <div
                 key={p.id}
@@ -176,7 +171,7 @@ const Projetos = () => {
                   </div>
                   <p className="text-xs text-muted-foreground mb-3">
                     Criado em {new Date(p.created_at).toLocaleDateString("pt-BR")}
-                    {trilhaInfo && ` · ${p.doneNodes} de ${p.totalNodes} etapas`}
+                    {trilhaInfo && totalNodes > 0 && ` · ${doneNodes} de ${totalNodes} etapas`}
                   </p>
                   {trilhaInfo ? (
                     <>

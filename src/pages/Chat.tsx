@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useAgentProgress } from "@/hooks/useAgentProgress";
 import { useProject } from "@/hooks/useProject";
-import { findAgent, TRILHAS, SERENA, type TrilhaId } from "@/data/agents";
+import { findAgent, TRILHA_LABELS, SERENA, type TrilhaId } from "@/data/agents";
 import { getAgentPhotoUrl } from "@/data/agentPhotos";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
@@ -66,7 +66,7 @@ const Chat = () => {
   const agent = isSofia ? SOFIA_AGENT : isSerena ? SERENA_AGENT : agentId ? findAgent(agentId) : null;
 
   const trilhaId = (activeProject as any)?.trilha as TrilhaId | undefined;
-  const trilha = trilhaId ? TRILHAS[trilhaId] : undefined;
+  const trilha = trilhaId ? TRILHA_LABELS[trilhaId] : undefined;
 
   const themeColor = isSofia ? "hsl(var(--primary))" : isSerena ? SERENA.color : trilha?.cor ?? "hsl(var(--primary))";
   const headerEmoji = isSofia ? "🌿" : isSerena ? "💛" : trilha?.emoji ?? "";

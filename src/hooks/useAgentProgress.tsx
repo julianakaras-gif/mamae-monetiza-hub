@@ -5,8 +5,9 @@ import { useAuth } from "@/hooks/useAuth";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useProject } from "@/hooks/useProject";
 import { useRealtimeProgress } from "@/contexts/AgentProgressContext";
-import { TRILHAS, findAgent, getTrilhaNodes, type Agent, type TrilhaId } from "@/data/agents";
-import { stepStatus, type StepStatus } from "../../supabase/functions/_shared/trilhas";
+import { findAgent, type Agent, type TrilhaId } from "@/data/agents";
+import { useTrilhas } from "@/hooks/useTrilhas";
+import { stepStatus, type StepStatus } from "../../supabase/functions/_shared/trilha-rules";
 import { toast } from "sonner";
 
 export type AgentStatus = StepStatus;
@@ -20,7 +21,8 @@ export function useAgentProgress(overrideTrilhaId?: TrilhaId) {
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const queryClient = useQueryClient();
   const progressKey = ["agent-progress", user?.id, activeProjectId];
-  const { data: progressRows = [], isLoading: loading } = useQuery({
+  const { nodesOf, loading: trilhasLoading } = useTrilhas();
+  const { data: progressRows = [], isLoading: progressLoading } = useQuery({
     queryKey: progressKey,
     enabled: !!user && !!activeProjectId,
     queryFn: async () => {
@@ -36,9 +38,9 @@ export function useAgentProgress(overrideTrilhaId?: TrilhaId) {
   const skippedAgents = useMemo(() => new Set(progressRows.filter((r) => r.skipped).map((r) => r.agent_id)), [progressRows]);
 
   const trilhaId = overrideTrilhaId ?? ((activeProject as any)?.trilha as TrilhaId | undefined);
-  const trilha = trilhaId ? TRILHAS[trilhaId] : undefined;
-  // Etapas da trilha: mesmo agrupamento que o servidor usa para liberar os robôs.
-  const nodes = useMemo(() => (trilha ? getTrilhaNodes(trilha.id) : []), [trilha]);
+  // Etapas da trilha: vêm do servidor, com o mesmo agrupamento que ele usa para liberar os robôs.
+  const nodes = useMemo(() => nodesOf(trilhaId), [nodesOf, trilhaId]);
+  const loading = progressLoading || trilhasLoading;
 
   const fetchData = useCallback(async () => {
     if (!user) return;
