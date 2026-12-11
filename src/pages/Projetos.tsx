@@ -18,7 +18,7 @@ interface Project {
 }
 
 const Projetos = () => {
-  const { user } = useAuth();
+  const { user, readOnly } = useAuth();
   const navigate = useNavigate();
   const { setProject, activeProjectId, loadProjects: reloadProjects } = useProject();
   const [projects, setProjects] = useState<Project[]>([]);
@@ -66,7 +66,7 @@ const Projetos = () => {
   };
 
   const handleCreate = async () => {
-    if (!newName.trim() || !user) return;
+    if (!newName.trim() || !user || readOnly) return;
     setCreating(true);
     const { data, error } = await supabase
       .from("projects")
@@ -104,6 +104,7 @@ const Projetos = () => {
         Toque em um projeto para torná-lo o ativo. A trilha e as conversas com os robôs seguem sempre o projeto ativo.
       </p>
 
+      {!readOnly && (
       <div className="flex gap-2 mb-8">
         <label htmlFor="projetos-novo-nome" className="sr-only">Nome do novo projeto</label>
         <input
@@ -123,11 +124,12 @@ const Projetos = () => {
           Novo Projeto
         </button>
       </div>
+      )}
 
       {projects.length === 0 ? (
         <div className="text-center py-16">
           <FolderOpen size={48} className="mx-auto text-muted-foreground/30 mb-4" />
-          <p className="text-muted-foreground text-sm">Nenhum projeto ainda. Crie o primeiro acima!</p>
+          <p className="text-muted-foreground text-sm">{readOnly ? "Nenhum projeto por aqui." : "Nenhum projeto ainda. Crie o primeiro acima!"}</p>
         </div>
       ) : (
         <div className="grid md:grid-cols-2 gap-4">
@@ -201,7 +203,7 @@ const Projetos = () => {
                     Ver conversas
                     <ChevronRight size={14} />
                   </button>
-                  {isActive && (
+                  {isActive && !readOnly && (
                     <button
                       onClick={() => navigate("/trilha")}
                       className="text-xs font-semibold text-primary hover:underline"

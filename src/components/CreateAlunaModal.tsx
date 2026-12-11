@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X, Eye, EyeOff, RefreshCw, Loader2 } from "lucide-react";
+import { X, Eye, EyeOff, Copy, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -7,11 +7,6 @@ interface Props {
   open: boolean;
   onClose: () => void;
   onSuccess: () => void;
-}
-
-function gerarSenha() {
-  const chars = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-  return Array.from({ length: 10 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
 }
 
 export default function CreateAlunaModal({ open, onClose, onSuccess }: Props) {
@@ -26,6 +21,8 @@ export default function CreateAlunaModal({ open, onClose, onSuccess }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  // Senha forte criada pelo servidor: aparece uma única vez, para a administradora repassar.
+  const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
 
   if (!open) return null;
 
@@ -35,8 +32,7 @@ export default function CreateAlunaModal({ open, onClose, onSuccess }: Props) {
     else if (fullName.trim().split(/\s+/).length < 2) errs.fullName = "Informe nome e sobrenome";
     if (!email.trim()) errs.email = "E-mail é obrigatório";
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.email = "E-mail inválido";
-    if (!password) errs.password = "Senha é obrigatória";
-    else if (password.length < 8) errs.password = "Mínimo 8 caracteres";
+    if (password && password.length < 8) errs.password = "Mínimo 8 caracteres";
     setFieldErrors(errs);
     return Object.keys(errs).length === 0;
   }
@@ -60,7 +56,7 @@ export default function CreateAlunaModal({ open, onClose, onSuccess }: Props) {
         },
         body: JSON.stringify({
           email: email.trim().toLowerCase(),
-          password,
+          ...(password ? { password } : {}),
           full_name: fullName.trim(),
           phone: phone.trim() || null,
           niche: niche.trim() || null,
@@ -84,10 +80,15 @@ export default function CreateAlunaModal({ open, onClose, onSuccess }: Props) {
     }
 
     toast.success("Aluna criada com sucesso!");
+    const createdEmail = email.trim().toLowerCase();
     resetForm();
-    onClose();
     onSuccess();
     setLoading(false);
+    if (result.temp_password) {
+      setCreated({ email: createdEmail, password: result.temp_password });
+    } else {
+      onClose();
+    }
   }
 
   function resetForm() {
@@ -97,6 +98,7 @@ export default function CreateAlunaModal({ open, onClose, onSuccess }: Props) {
   }
 
   function handleClose() {
+    setCreated(null);
     resetForm();
     onClose();
   }
@@ -118,6 +120,44 @@ export default function CreateAlunaModal({ open, onClose, onSuccess }: Props) {
           <button onClick={handleClose} className="text-primary-foreground hover:opacity-80"><X size={20} /></button>
         </div>
 
+        {created ? (
+          <div className="p-6 space-y-4">
+            <p className="text-sm text-foreground">
+              Conta criada para <strong>{created.email}</strong>. Esta senha temporária aparece só agora: copie e envie para a aluna.
+            </p>
+            <div className="flex items-center gap-2">
+              <code data-testid="temp-password" className="flex-1 px-3 py-2.5 rounded-xl bg-card text-sm break-all" style={borderStyle}>
+                {created.password}
+              </code>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(created.password);
+                    toast.success("Copiado!");
+                  } catch {
+                    toast.error("Não consegui copiar. Selecione a senha e copie manualmente.");
+                  }
+                }}
+                className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-medium whitespace-nowrap"
+                style={{ backgroundColor: "hsl(var(--secondary))", color: "hsl(var(--primary))" }}
+              >
+                <Copy size={14} /> Copiar
+              </button>
+            </div>
+            <p className="text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
+              A aluna poderá trocar a senha em Configurações &gt; Segurança.
+            </p>
+            <button
+              type="button"
+              onClick={handleClose}
+              className="w-full py-2.5 rounded-xl text-sm font-medium text-primary-foreground"
+              style={{ backgroundColor: "hsl(var(--primary))" }}
+            >
+              Fechar
+            </button>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
             <div className="p-3 rounded-xl text-sm" style={{ backgroundColor: "hsl(var(--muted))", color: "hsl(var(--destructive))", border: "1px solid hsl(var(--border))" }}>
@@ -141,7 +181,7 @@ export default function CreateAlunaModal({ open, onClose, onSuccess }: Props) {
 
           {/* Senha */}
           <div>
-            <label className="text-xs uppercase tracking-widest mb-1 block" style={{ color: "hsl(var(--muted-foreground))" }}>Senha temporária *</label>
+            <label className="text-xs uppercase tracking-widest mb-1 block" style={{ color: "hsl(var(--muted-foreground))" }}>Senha temporária</label>
             <div className="flex gap-2">
               <div className="relative flex-1">
                 <input
@@ -150,24 +190,16 @@ export default function CreateAlunaModal({ open, onClose, onSuccess }: Props) {
                   onChange={(e) => setPassword(e.target.value)}
                   className={inputStyle + " pr-10"}
                   style={fieldErrors.password ? errorBorder : borderStyle}
-                  placeholder="Mínimo 8 caracteres"
+                  placeholder="Em branco: senha forte automática"
                 />
                 <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2" style={{ color: "hsl(var(--muted-foreground))" }}>
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
-              <button
-                type="button"
-                onClick={() => { setPassword(gerarSenha()); setShowPassword(true); }}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap"
-                style={{ backgroundColor: "hsl(var(--secondary))", color: "hsl(var(--primary))" }}
-              >
-                <RefreshCw size={14} /> Gerar
-              </button>
             </div>
             {fieldErrors.password && <p className="text-xs mt-1" style={{ color: "hsl(var(--destructive))" }}>{fieldErrors.password}</p>}
             <p className="text-xs mt-1.5" style={{ color: "hsl(var(--muted-foreground))" }}>
-              A aluna poderá trocar a senha ao entrar pela primeira vez em Configurações &gt; Segurança.
+Deixe em branco para o sistema criar uma senha forte e mostrá-la aqui depois de criar a conta. A aluna poderá trocar a senha em Configurações &gt; Segurança.
             </p>
           </div>
 
@@ -214,6 +246,7 @@ export default function CreateAlunaModal({ open, onClose, onSuccess }: Props) {
             </button>
           </div>
         </form>
+        )}
       </div>
     </div>
   );

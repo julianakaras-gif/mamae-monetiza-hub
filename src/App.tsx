@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
+import { BrowserRouter, Route, Routes, Navigate, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -24,18 +24,13 @@ import ImportarAlunas from "@/pages/ImportarAlunas";
 import EnviarAviso from "@/pages/EnviarAviso";
 import NotFound from "@/pages/NotFound";
 import { InstallBanner } from "@/components/InstallBanner";
+import { isReadOnlyPath } from "@/lib/access";
 
 const queryClient = new QueryClient();
 
-// Acesso ativo: assinatura ativa e, se houver data de fim, ainda dentro do prazo
-function hasActiveAccess(profile: { subscription_status: string; access_until?: string | null }) {
-  if (profile.subscription_status !== "active") return false;
-  if (profile.access_until && new Date(profile.access_until).getTime() <= Date.now()) return false;
-  return true;
-}
-
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { user, profile, loading } = useAuth();
+  const { user, access, loading } = useAuth();
+  const { pathname } = useLocation();
 
   if (loading) {
     return (
@@ -47,23 +42,23 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   if (!user) return <Navigate to="/login" replace />;
 
-  if (profile && !hasActiveAccess(profile)) {
-    return <Navigate to="/acesso-bloqueado" replace />;
-  }
+  // Conta nunca liberada (ou sem perfil): não entra.
+  if (access === "none") return <Navigate to="/acesso-bloqueado" replace />;
+
+  // Acesso encerrado: só as telas de leitura (projetos, conversas e configurações).
+  if (access === "ended" && !isReadOnlyPath(pathname)) return <Navigate to="/projetos" replace />;
 
   return <>{children}</>;
 }
 
 function PublicRoute({ children }: { children: React.ReactNode }) {
-  const { user, profile, loading } = useAuth();
+  const { user, access, loading } = useAuth();
 
   if (loading) return null;
 
   if (user) {
-    if (profile && !hasActiveAccess(profile)) {
-      return <Navigate to="/acesso-bloqueado" replace />;
-    }
-    return <Navigate to="/home" replace />;
+    if (access === "none") return <Navigate to="/acesso-bloqueado" replace />;
+    return <Navigate to={access === "ended" ? "/projetos" : "/home"} replace />;
   }
 
   return <>{children}</>;

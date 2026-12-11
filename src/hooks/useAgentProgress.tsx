@@ -5,34 +5,11 @@ import { useAuth } from "@/hooks/useAuth";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useProject } from "@/hooks/useProject";
 import { useRealtimeProgress } from "@/contexts/AgentProgressContext";
-import { TRILHAS, findAgent, type Agent, type TrilhaId, type TrilhaDef } from "@/data/agents";
+import { TRILHAS, findAgent, getTrilhaNodes, type Agent, type TrilhaId } from "@/data/agents";
+import { stepStatus, type StepStatus } from "../../supabase/functions/_shared/trilhas";
+import { toast } from "sonner";
 
-export type AgentStatus = "locked" | "unlocked" | "completed" | "skipped";
-
-interface TrilhaNode {
-  agentIds: string[];
-}
-
-/**
- * Agrupa os passos da trilha em "nós" de desbloqueio.
- * Quando o mesmo robô aparece em passos seguidos (ex: Manu 4x na UGC,
- * Bill 2x na Canal Dark), isso é UMA única conversa contínua com aquele
- * robô — não vira vários cards separados. Um passo com `alternativas`
- * (ex: Lira/Noa/Eron) vira um único nó com os 3 agentIds juntos.
- */
-function buildTrilhaNodes(trilha: TrilhaDef | undefined): TrilhaNode[] {
-  if (!trilha) return [];
-  const nodes: TrilhaNode[] = [];
-  for (const passo of trilha.passos) {
-    const ids = passo.alternativas ? passo.alternativas.map((a) => a.agentId) : [passo.agentId];
-    const last = nodes[nodes.length - 1];
-    if (last && !passo.alternativas && last.agentIds.length === 1 && last.agentIds[0] === ids[0]) {
-      continue; // mesma conversa continuando, não é um novo nó
-    }
-    nodes.push({ agentIds: ids });
-  }
-  return nodes;
-}
+export type AgentStatus = StepStatus;
 
 export function useAgentProgress(overrideTrilhaId?: TrilhaId) {
   const { user } = useAuth();
@@ -60,7 +37,8 @@ export function useAgentProgress(overrideTrilhaId?: TrilhaId) {
 
   const trilhaId = overrideTrilhaId ?? ((activeProject as any)?.trilha as TrilhaId | undefined);
   const trilha = trilhaId ? TRILHAS[trilhaId] : undefined;
-  const nodes = useMemo(() => buildTrilhaNodes(trilha), [trilha]);
+  // Etapas da trilha: mesmo agrupamento que o servidor usa para liberar os robôs.
+  const nodes = useMemo(() => (trilha ? getTrilhaNodes(trilha.id) : []), [trilha]);
 
   const fetchData = useCallback(async () => {
     if (!user) return;
@@ -90,37 +68,19 @@ export function useAgentProgress(overrideTrilhaId?: TrilhaId) {
     [allCompleted, skippedAgents]
   );
 
+  // Mesma regra que o servidor exige para conversar, concluir e pular.
   function getAgentStatus(agentId: string): AgentStatus {
-    if (allCompleted.has(agentId)) return "completed";
-    if (skippedAgents.has(agentId)) return "skipped";
-
-    const nodeIndex = nodes.findIndex((n) => n.agentIds.includes(agentId));
-    if (nodeIndex === -1) return "locked";
-
-    // Admin vê todos os robôs da trilha desbloqueados para facilitar testes
-    if (isAdmin) return "unlocked";
-
-    const node = nodes[nodeIndex];
-    // Se este agente é uma alternativa (ex: Noa) e outra alternativa do
-    // mesmo nó já foi concluída (ex: a aluna já fez com a Lira), este
-    // aqui deixa de fazer sentido e fica bloqueado.
-    if (node.agentIds.length > 1 && node.agentIds.some((id) => id !== agentId && isDone(id))) {
-      return "locked";
-    }
-
-    if (nodeIndex === 0) return "unlocked";
-    const prevNode = nodes[nodeIndex - 1];
-    return prevNode.agentIds.some((id) => isDone(id)) ? "unlocked" : "locked";
+    return stepStatus(nodes, agentId, allCompleted, skippedAgents, !!isAdmin);
   }
 
   function getTrilhaProgress(): { done: number; total: number } {
-    const done = nodes.filter((n) => n.agentIds.some((id) => isDone(id))).length;
+    const done = nodes.filter((n) => n.some((id) => isDone(id))).length;
     return { done, total: nodes.length };
   }
 
   function getNextAgent(): Agent | null {
     for (const node of nodes) {
-      for (const agentId of node.agentIds) {
+      for (const agentId of node) {
         if (getAgentStatus(agentId) === "unlocked") {
           const agent = findAgent(agentId);
           if (agent) return agent;
@@ -155,17 +115,19 @@ export function useAgentProgress(overrideTrilhaId?: TrilhaId) {
     }
   }
 
+  // Pular passa pelo servidor, que confere se a etapa está liberada no projeto.
   async function skipAgent(agentId: string) {
     if (!user || !activeProjectId) return;
-    await supabase.from("user_progress").upsert(
-      {
-        user_id: user.id,
-        project_id: activeProjectId,
-        agent_id: agentId,
-        skipped: true,
-      },
-      { onConflict: "user_id,agent_id,project_id" }
-    );
+    const { data: { session } } = await supabase.auth.getSession();
+    const resp = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/complete-agent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}` },
+      body: JSON.stringify({ action: "skip", agent_id: agentId, project_id: activeProjectId }),
+    }).catch(() => null);
+    if (!resp || !resp.ok) {
+      const err = resp ? await resp.json().catch(() => ({})) : {};
+      toast.error(err.error || "Não foi possível pular a etapa");
+    }
     await queryClient.invalidateQueries({ queryKey: progressKey });
   }
 

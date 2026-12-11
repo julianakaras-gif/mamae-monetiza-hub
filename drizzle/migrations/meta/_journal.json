@@ -43,6 +43,13 @@
       "when": 1797003637859,
       "tag": "0005_ebook_builds_policy_initplan",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797019105204,
+      "tag": "0006_security_access_and_progress_rules",
+      "breakpoints": true
     }
   ]
 }

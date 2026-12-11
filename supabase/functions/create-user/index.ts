@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { strongPassword } from "../_shared/passwords.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -105,14 +106,26 @@ serve(async (req) => {
       });
     }
 
-    const { email, password, full_name, phone, niche, instagram_handle, subscription_plan } = body;
+    const { email, full_name, phone, niche, instagram_handle, subscription_plan } = body;
 
-    if (!email || !password || !full_name) {
-      return new Response(JSON.stringify({ error: "email, password e full_name são obrigatórios" }), {
+    if (!email || !full_name) {
+      return new Response(JSON.stringify({ error: "email e full_name são obrigatórios" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    // SECURITY: a senha temporária nasce aqui no servidor, com gerador criptográfico.
+    // Se a administradora digitar uma senha própria, ela precisa ter pelo menos 8 caracteres.
+    const typedPassword = typeof body.password === "string" ? body.password : "";
+    if (typedPassword && (typedPassword.length < 8 || typedPassword.length > 72)) {
+      return new Response(JSON.stringify({ error: "A senha precisa ter entre 8 e 72 caracteres" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const generated = !typedPassword;
+    const password = typedPassword || strongPassword();
 
     // Create user in Auth
     let userId: string | null = null;
@@ -182,7 +195,8 @@ serve(async (req) => {
       );
     }
 
-    return new Response(JSON.stringify({ success: true, user_id: userId }), {
+    // A senha gerada volta uma única vez, só para a administradora que criou a conta repassar à aluna.
+    return new Response(JSON.stringify({ success: true, user_id: userId, ...(generated ? { temp_password: password } : {}) }), {
       status: 200,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

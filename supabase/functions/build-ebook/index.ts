@@ -1,3 +1,4 @@
+import { hasActiveAccess } from "../_shared/access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
@@ -51,8 +52,7 @@ Deno.serve(async (req) => {
       .select("subscription_status, access_until, name, company_name")
       .eq("id", userId)
       .maybeSingle();
-    const accessExpired = !!profile?.access_until && new Date(profile.access_until).getTime() <= Date.now();
-    if (profile?.subscription_status !== "active" || accessExpired) return json({ error: "Assinatura inativa" }, 403);
+    if (!hasActiveAccess(profile)) return json({ error: "Assinatura inativa" }, 403);
 
     const parsed = Body.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return json({ error: "Requisição inválida" }, 400);

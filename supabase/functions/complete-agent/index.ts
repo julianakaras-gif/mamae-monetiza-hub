@@ -1,6 +1,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { describeAiError, pickProvider } from "../_shared/ai-messages.ts";
+import { hasActiveAccess } from "../_shared/access.ts";
+import { canSkipAgent, canUseAgent, isFreeAgent, isTrailAgent } from "../_shared/trilhas.ts";
+import { fetchProjectProgress } from "../_shared/progress-db.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -48,16 +51,19 @@ Deno.serve(async (req) => {
       .select("subscription_status, access_until, is_admin")
       .eq("id", userId)
       .single();
-    const accessExpired = !!profile?.access_until && new Date(profile.access_until).getTime() <= Date.now();
-
-    if (profile?.subscription_status !== "active" || accessExpired) {
+    // SECURITY: acesso encerrado não conclui nem pula etapa.
+    if (!hasActiveAccess(profile)) {
       return new Response(JSON.stringify({ error: "Assinatura inativa" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const { agent_id, session_id, project_id } = await req.json();
+    const { agent_id, session_id, project_id, action } = await req.json();
+    const isAdmin = profile?.is_admin === true;
+    const jsonResponse = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    const NOT_UNLOCKED = "Esta etapa ainda não está liberada na sua trilha.";
 
     if (typeof agent_id !== "string" || !/^[a-z0-9_-]{1,32}$/i.test(agent_id)) {
       return new Response(JSON.stringify({ error: "agent_id inválido" }), {
@@ -69,6 +75,48 @@ Deno.serve(async (req) => {
 
     // SECURITY: IDs precisam ser UUID válidos (evita injeção nos filtros da API)
     const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    // === Pular etapa: só a etapa que está liberada agora no projeto da aluna ===
+    if (action === "skip") {
+      if (typeof project_id !== "string" || !UUID_RE.test(project_id) || !isTrailAgent(agent_id)) {
+        return jsonResponse({ error: "Requisição inválida" }, 400);
+      }
+      const progress = await fetchProjectProgress(supabaseUrl, supabaseServiceKey, userId, project_id);
+      if (!progress.found) return jsonResponse({ error: "Projeto não encontrado ou acesso negado" }, 403);
+      if (!canSkipAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows, isAdmin })) {
+        return jsonResponse({ error: NOT_UNLOCKED }, 403);
+      }
+      const svc = {
+        apikey: supabaseServiceKey,
+        Authorization: `Bearer ${supabaseServiceKey}`,
+        "Content-Type": "application/json",
+      };
+      const existingRes = await fetch(
+        `${supabaseUrl}/rest/v1/user_progress?user_id=eq.${userId}&agent_id=eq.${agent_id}&project_id=eq.${project_id}&select=id&limit=1`,
+        { headers: svc },
+      );
+      const existing = await existingRes.json();
+      const writeRes =
+        Array.isArray(existing) && existing.length > 0
+          ? await fetch(`${supabaseUrl}/rest/v1/user_progress?id=eq.${existing[0].id}`, {
+              method: "PATCH",
+              headers: svc,
+              body: JSON.stringify({ skipped: true }),
+            })
+          : await fetch(`${supabaseUrl}/rest/v1/user_progress`, {
+              method: "POST",
+              headers: svc,
+              body: JSON.stringify({ user_id: userId, agent_id, project_id, skipped: true }),
+            });
+      if (!writeRes.ok) {
+        console.error("user_progress skip error:", writeRes.status, await writeRes.text());
+        return jsonResponse({ error: "Não foi possível pular a etapa" }, 500);
+      }
+      return jsonResponse({ success: true });
+    }
+
+    // Sofia e Serena não são etapas da trilha: não há o que concluir.
+    if (isFreeAgent(agent_id)) return jsonResponse({ error: "Requisição inválida" }, 400);
     if (
       typeof session_id !== "string" ||
       !UUID_RE.test(session_id) ||
@@ -97,7 +145,7 @@ Deno.serve(async (req) => {
     const sessionProjectFilter = project_id ? `&project_id=eq.${project_id}` : `&project_id=is.null`;
 
     const sessionCheck = await fetch(
-      `${supabaseUrl}/rest/v1/agent_sessions?id=eq.${session_id}&user_id=eq.${userId}${sessionProjectFilter}&select=id`,
+      `${supabaseUrl}/rest/v1/agent_sessions?id=eq.${session_id}&user_id=eq.${userId}&agent_id=eq.${agent_id}${sessionProjectFilter}&select=id`,
       { headers: { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}` } },
     );
     const sessionData = await sessionCheck.json();
@@ -106,6 +154,26 @@ Deno.serve(async (req) => {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    // SECURITY: só conclui etapa já liberada no projeto, pela mesma regra da tela.
+    if (!isAdmin) {
+      const progress = project_id
+        ? await fetchProjectProgress(supabaseUrl, supabaseServiceKey, userId, project_id)
+        : { found: false, trilhaId: null, rows: [] };
+      if (!progress.found || !canUseAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows })) {
+        return jsonResponse({ error: NOT_UNLOCKED }, 403);
+      }
+    }
+
+    // A conclusão vale para uma conversa de verdade: a aluna precisa ter escrito ao menos uma mensagem nela.
+    const userMsgRes = await fetch(
+      `${supabaseUrl}/rest/v1/messages?session_id=eq.${session_id}&role=eq.user&select=id&limit=1`,
+      { headers: { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}` } },
+    );
+    const userMsgs = await userMsgRes.json();
+    if (!Array.isArray(userMsgs) || userMsgs.length === 0) {
+      return jsonResponse({ error: "Converse com o robô antes de concluir a etapa." }, 400);
     }
 
     // Fetch last 8 assistant messages from session

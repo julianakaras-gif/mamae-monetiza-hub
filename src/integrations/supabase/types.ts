@@ -484,6 +484,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      has_active_access: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
     Enums: {

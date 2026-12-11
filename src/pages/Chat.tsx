@@ -15,6 +15,7 @@ import { messageUsageKey, useMessageUsage } from "@/hooks/useMessageUsage";
 import { usageWarning } from "@/lib/messageUsage";
 import { stripInternalMarkers, toPlainText } from "@/lib/messageText";
 import EbookDownload from "@/components/EbookDownload";
+import { accessEndedMessage } from "@/lib/access";
 import { countLiraReplies, MIN_LIRA_REPLIES } from "../../supabase/functions/_shared/ebook";
 
 interface ChatMessage {
@@ -43,7 +44,7 @@ const SERENA_AGENT = {
 const Chat = () => {
   const { agentId } = useParams<{ agentId: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, readOnly, profile, refreshProfile } = useAuth();
   const queryClient = useQueryClient();
   const usageNotice = usageWarning(useMessageUsage());
   const { favorites, toggleFavorite, refetch } = useAgentProgress();
@@ -76,7 +77,7 @@ const Chat = () => {
   const isFav = agentId ? favorites.has(agentId) : false;
   const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
   const hasUserMessage = messages.some((m) => m.role === "user");
-  const showEbook = agentId === "lira" && !!sessionId && countLiraReplies(messages) >= MIN_LIRA_REPLIES;
+  const showEbook = !readOnly && agentId === "lira" && !!sessionId && countLiraReplies(messages) >= MIN_LIRA_REPLIES;
   const conversationKey = `${messages.length}:${messages[messages.length - 1]?.content.length ?? 0}`;
 
   const copyMessage = async (content: string) => {
@@ -88,20 +89,22 @@ const Chat = () => {
     }
   };
 
-  const canComplete = !isSerena && !isSofia && hasUserMessage && !!lastAssistant && !isStreaming;
+  const canComplete = !readOnly && !isSerena && !isSofia && hasUserMessage && !!lastAssistant && !isStreaming;
 
   // Guard: non-Serena chats require an active project
   useEffect(() => {
     if (isSerena || projectsLoading) return;
     if (!activeProjectId) {
-      if (projects.length === 0) {
+      if (readOnly) {
+        navigate("/projetos", { replace: true });
+      } else if (projects.length === 0) {
         navigate("/home?new=1", { replace: true });
       } else {
         toast("Selecione um projeto para continuar.");
         navigate("/home", { replace: true });
       }
     }
-  }, [isSerena, projectsLoading, activeProjectId, projects.length, navigate]);
+  }, [isSerena, projectsLoading, activeProjectId, projects.length, navigate, readOnly]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -140,7 +143,7 @@ const Chat = () => {
 
       const { data: existingSessions } = await query;
 
-      let sid: string;
+      let sid: string | null = null;
 
       if (existingSessions && existingSessions.length > 0) {
         const sessionsWithHistory = await Promise.all(
@@ -177,6 +180,9 @@ const Chat = () => {
         } else {
           setMessages([{ role: "assistant", content: agent.welcome }]);
         }
+      } else if (readOnly) {
+        // Acesso encerrado: não abre conversa nova, só mostra o que já existe.
+        setMessages([{ role: "assistant", content: agent.welcome }]);
       } else {
         const insertData: any = { user_id: user.id, agent_id: agentId };
         if (sessionProjectId) insertData.project_id = sessionProjectId;
@@ -209,10 +215,10 @@ const Chat = () => {
     };
 
     init();
-  }, [user, agentId, ready, sessionProjectId]);
+  }, [user, agentId, ready, sessionProjectId, readOnly]);
 
   const sendMessage = useCallback(async () => {
-    if (!input.trim() || !sessionId || isStreaming || !agent) return;
+    if (!input.trim() || !sessionId || isStreaming || !agent || readOnly) return;
 
     const userMessage = input.trim();
     setInput("");
@@ -244,6 +250,8 @@ const Chat = () => {
 
       if (!resp.ok) {
         const errData = await resp.json().catch(() => ({}));
+        // Acesso pode ter terminado com a tela aberta: confere de novo e passa para o modo de leitura.
+        if (resp.status === 403) refreshProfile();
         throw new Error(errData.error || "Erro ao enviar mensagem");
       }
 
@@ -309,10 +317,10 @@ const Chat = () => {
         navigate("/trilha", { replace: true });
       }
     }
-  }, [input, sessionId, isStreaming, agentId, agent, sessionProjectId, isSofia, loadProjects, navigate]);
+  }, [input, sessionId, isStreaming, agentId, agent, sessionProjectId, isSofia, loadProjects, navigate, readOnly, refreshProfile]);
 
   const handleComplete = async () => {
-    if (!sessionId || !user || !agent) return;
+    if (!sessionId || !user || !agent || readOnly) return;
     setIsCompleting(true);
 
     try {
@@ -339,7 +347,11 @@ const Chat = () => {
         }),
       });
 
-      if (!resp.ok) throw new Error("Erro ao concluir etapa");
+      if (!resp.ok) {
+        const errData = await resp.json().catch(() => ({}));
+        if (resp.status === 403) refreshProfile();
+        throw new Error(errData.error || "Erro ao concluir etapa");
+      }
 
       toast.success("Etapa concluída! 🎉");
       await refetch();
@@ -380,9 +392,9 @@ const Chat = () => {
         {/* Header */}
         <div className="flex items-center gap-2 md:gap-3 px-3 md:px-4 py-2.5 md:py-3 border-b bg-card shrink-0">
           <button
-            onClick={() => navigate("/trilha")}
+            onClick={() => navigate(readOnly ? "/projetos" : "/trilha")}
             className="p-1.5 rounded-lg hover:bg-muted transition-colors"
-            aria-label="Voltar para a trilha"
+            aria-label={readOnly ? "Voltar para projetos" : "Voltar para a trilha"}
           >
             <ArrowLeft size={18} className="text-foreground" />
           </button>
@@ -550,6 +562,12 @@ const Chat = () => {
 
           {showEbook && <EbookDownload sessionId={sessionId!} conversationKey={conversationKey} disabled={isStreaming} />}
 
+          {readOnly ? (
+            <p role="status" data-testid="access-ended" className="py-2 text-sm text-foreground text-center">
+              {accessEndedMessage(profile?.access_until)}
+            </p>
+          ) : (
+          <>
           {usageNotice && (
             <p role="status" className="mb-2 text-xs text-muted-foreground text-center">
               {usageNotice}
@@ -584,6 +602,8 @@ const Chat = () => {
             <p className="mt-2 text-[11px] text-muted-foreground/70 text-center">
               Para iniciar uma nova conversa com este agente, crie um novo projeto em Início.
             </p>
+          )}
+          </>
           )}
         </div>
       </div>

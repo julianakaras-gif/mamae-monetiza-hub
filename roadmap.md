@@ -18,7 +18,7 @@
 # Importação em lote de alunas
 - [x] Função import-students só para administradora, com regras de acesso testadas.
 - [x] Página /admin/importar com pré-visualização, lotes de 100 e resultado por linha.
-- [ ] Rodar a importação real das alunas antigas (aguarda a Juliana colar a lista).
+- [x] Importação real das alunas antigas feita (461 contas).
 
 # E-mails para as alunas migradas
 - [x] Página /admin/aviso com teste, envio em lotes, registro por aluna e retomada.
@@ -41,4 +41,11 @@
 - [x] Lira: revisão como especialista em áreas técnicas.
 - [x] Botão de copiar em cada resposta de robô.
 - [x] "Baixar meu e-book em PDF" no chat da Lira.
-- [ ] Segurança: item crítico da verificação completa (lista das trilhas no app) aguarda decisão da Juliana.
+- [x] Segurança: item crítico (lista das trilhas no app) aceito pela Juliana: nomes e ordem não são segredo; prompts ficam só no servidor.
+
+# Correções da verificação de segurança completa
+- [x] Senha temporária forte gerada no servidor no cadastro manual.
+- [x] Ordem das etapas exigida no servidor (conversar, concluir, pular).
+- [x] Acesso encerrado: leitura liberada, envio/conclusão/PDF bloqueados também no servidor.
+- [x] Pastas "depoimentos" e "robos" sem listagem pública.
+- [ ] Conta de teste "Teste Segurança" (teste.seguranca.desperta@example.com), inativa: aguarda a Juliana dizer se quer que seja apagada.

@@ -1,6 +1,7 @@
-import { Home, Map, Star, FolderOpen } from "lucide-react";
+import { Home, Map, Star, FolderOpen, Settings } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { SERENA } from "@/data/agents";
+import { useAuth } from "@/hooks/useAuth";
 
 const navItems = [
   { title: "Início", path: "/home", icon: Home },
@@ -9,8 +10,15 @@ const navItems = [
   { title: "Favoritos", path: "/favoritos", icon: Star },
 ];
 
+// Acesso encerrado: só as telas de leitura.
+const readOnlyItems = [
+  { title: "Projetos", path: "/projetos", icon: FolderOpen },
+  { title: "Configurações", path: "/configuracoes", icon: Settings },
+];
+
 const BottomNav = () => {
   const location = useLocation();
+  const { readOnly } = useAuth();
 
   if (location.pathname.startsWith("/chat/")) return null;
 
@@ -22,7 +30,7 @@ const BottomNav = () => {
         paddingBottom: "env(safe-area-inset-bottom)",
       }}
     >
-      {navItems.map((item) => {
+      {(readOnly ? readOnlyItems : navItems).map((item) => {
         const isActive = location.pathname === item.path;
         return (
           <NavLink

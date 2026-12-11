@@ -1,3 +1,5 @@
+import { groupSteps } from "../../supabase/functions/_shared/trilhas";
+
 export interface Agent {
   id: string;
   name: string;
@@ -444,18 +446,7 @@ export function getAllAgentIds(): string[] {
  */
 export function getTrilhaNodes(trilhaId: TrilhaId): string[][] {
   const trilha = TRILHAS[trilhaId];
-  if (!trilha) return [];
-
-  const nodes: string[][] = [];
-  for (const passo of trilha.passos) {
-    const ids = passo.alternativas ? passo.alternativas.map((a) => a.agentId) : [passo.agentId];
-    const last = nodes[nodes.length - 1];
-    if (last && !passo.alternativas && last.length === 1 && last[0] === ids[0]) {
-      continue;
-    }
-    nodes.push(ids);
-  }
-  return nodes;
+  return trilha ? groupSteps(trilha.passos) : [];
 }
 
 /**

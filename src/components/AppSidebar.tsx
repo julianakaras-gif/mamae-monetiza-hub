@@ -14,7 +14,9 @@ const menuItems = [
 
 const AppSidebar = () => {
   const location = useLocation();
-  const { profile, signOut } = useAuth();
+  const { profile, signOut, readOnly } = useAuth();
+  // Acesso encerrado: só as telas de leitura.
+  const items = readOnly ? menuItems.filter((i) => i.path === "/projetos" || i.path === "/configuracoes") : menuItems;
   const { progressPercent } = useAgentProgress();
 
   const userInitial = profile?.name?.charAt(0)?.toUpperCase() || "A";
@@ -33,7 +35,7 @@ const AppSidebar = () => {
           Menu
         </p>
         <nav className="space-y-1">
-          {menuItems.map((item) => {
+          {items.map((item) => {
             const isActive = location.pathname === item.path;
             return (
               <NavLink
@@ -91,7 +93,7 @@ const AppSidebar = () => {
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold truncate">{userName}</p>
-            <p className="text-xs opacity-50">Aluna ativa</p>
+            <p className="text-xs opacity-50">{readOnly ? "Acesso encerrado" : "Aluna ativa"}</p>
           </div>
           <button
             onClick={signOut}

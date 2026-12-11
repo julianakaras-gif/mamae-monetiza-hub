@@ -37,3 +37,9 @@
 - Keep the e-book assembly rules (schema, prompt, limits, fingerprint, cleanup) in supabase/functions/_shared/ebook.ts as pure functions with no Deno imports, so Vitest and the Chat screen use the same code as build-ebook.
 - build-ebook only assembles structured JSON; the PDF is rendered in the browser by src/lib/ebookPdf.ts with pdfmake 0.2 and TTF files fetched from the Fontsource CDN, so any free Google font the brand names can be embedded.
 - build-ebook streams newline-delimited JSON with keep-alive lines, because a long assembly would otherwise hit the function's idle timeout.
+
+# Access and trail rules
+- Decide access only through hasActiveAccess/accessState in supabase/functions/_shared/access.ts (re-exported by src/lib/access.ts), so the route gate, the chat, complete-agent and build-ebook functions and the database's has_active_access() never disagree; "ended" means read-only (projects, chats, settings), "none" means blocked.
+- Decide whether a robot is unlocked only through stepStatus/canUseAgent/canSkipAgent in supabase/functions/_shared/trilhas.ts, used by useAgentProgress and by chat and complete-agent; its TRILHA_ORDER mirrors TRILHAS in src/data/agents.ts and src/test/trilhas.test.ts fails when they drift.
+- Learners never write user_progress from the browser: completing and skipping go through complete-agent, which checks the unlock rule before writing with the service role.
+- Temporary passwords are generated only on the server with strongPassword in supabase/functions/_shared/passwords.ts; the browser never generates one.

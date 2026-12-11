@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { hasActiveAccess } from "@/lib/access";
 
 const STORAGE_KEY = "mamae_active_project_id";
 const DEFAULT_PROJECT_NAME = "Meu primeiro projeto";
@@ -32,7 +33,9 @@ interface ProjectContextType {
 const ProjectContext = createContext<ProjectContextType | undefined>(undefined);
 
 export function ProjectProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  // Só quem tem acesso ativo cria projeto (inclusive o primeiro, automático).
+  const canCreate = hasActiveAccess(profile);
   const [projects, setProjects] = useState<Project[]>([]);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(
     localStorage.getItem(STORAGE_KEY)
@@ -56,7 +59,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
     if (data) {
       // Conta nova sem nenhum projeto: cria automaticamente o primeiro
-      if (data.length === 0 && !autoCreateAttempted.current) {
+      if (data.length === 0 && canCreate && !autoCreateAttempted.current) {
         autoCreateAttempted.current = true;
         const { data: created } = await supabase
           .from("projects")
@@ -87,7 +90,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       }
     }
     setLoading(false);
-  }, [user, activeProjectId]);
+  }, [user, activeProjectId, canCreate]);
 
   useEffect(() => {
     loadProjects();
@@ -103,7 +106,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   }
 
   async function createProject(name: string, description?: string) {
-    if (!user) return null;
+    if (!user || !canCreate) return null;
     const { data } = await supabase
       .from("projects")
       .insert({ user_id: user.id, name, description: description || null })

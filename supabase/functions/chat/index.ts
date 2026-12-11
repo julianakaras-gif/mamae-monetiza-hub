@@ -1,6 +1,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { buildAnthropicMessages, businessContext, describeAiError, pickProvider } from "../_shared/ai-messages.ts";
+import { hasActiveAccess } from "../_shared/access.ts";
+import { canUseAgent, isFreeAgent } from "../_shared/trilhas.ts";
+import { fetchProjectProgress } from "../_shared/progress-db.ts";
 import { parseSofiaAnswers, sofiaAnswersComplete, sofiaAnswerTags, TagStreamFilter, type SofiaAnswer } from "../_shared/sofia.ts";
 
 const corsHeaders = {
@@ -3291,9 +3294,8 @@ Deno.serve(async (req) => {
       .select("subscription_status, access_until, is_admin, company_name, niche, target_audience")
       .eq("id", userId)
       .single();
-    const accessExpired = !!profile?.access_until && new Date(profile.access_until).getTime() <= Date.now();
-
-    if (profile?.subscription_status !== "active" || accessExpired) {
+    // SECURITY: acesso encerrado não envia mensagens novas.
+    if (!hasActiveAccess(profile)) {
       return new Response(JSON.stringify({ error: "Assinatura inativa" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -3333,7 +3335,10 @@ Deno.serve(async (req) => {
       });
     }
 
-    const systemPromptBase = SYSTEM_PROMPTS[agent_id];
+    const systemPromptBase =
+      typeof agent_id === "string" && /^[a-z0-9_-]{1,32}$/.test(agent_id) && Object.hasOwn(SYSTEM_PROMPTS, agent_id)
+        ? SYSTEM_PROMPTS[agent_id]
+        : undefined;
     if (!systemPromptBase) {
       return new Response(JSON.stringify({ error: "Agente não encontrado" }), {
         status: 404,
@@ -3341,9 +3346,11 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Verify session belongs to this user
+    // Verify session belongs to this user, to this robot and to this project
     const sessionCheck = await fetch(
-      `${supabaseUrl}/rest/v1/agent_sessions?id=eq.${session_id}&user_id=eq.${userId}&select=id`,
+      `${supabaseUrl}/rest/v1/agent_sessions?id=eq.${session_id}&user_id=eq.${userId}&agent_id=eq.${agent_id}&${
+        project_id ? `project_id=eq.${project_id}` : "project_id=is.null"
+      }&select=id`,
       { headers: { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}` } },
     );
     const sessionData = await sessionCheck.json();
@@ -3352,6 +3359,20 @@ Deno.serve(async (req) => {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    // SECURITY: só conversa com robô já liberado no projeto, pela mesma regra da tela
+    // (sequência, pular, escolha de um entre Lira/Noa/Eron). Sofia e Serena ficam sempre liberadas.
+    if (!isFreeAgent(agent_id) && profile?.is_admin !== true) {
+      const progress = project_id
+        ? await fetchProjectProgress(supabaseUrl, supabaseServiceKey, userId, project_id)
+        : { found: false, trilhaId: null, rows: [] };
+      if (!progress.found || !canUseAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows })) {
+        return new Response(JSON.stringify({ error: "Esta etapa ainda não está liberada na sua trilha." }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
     }
 
     // SECURITY: limite mensal de mensagens por aluna (protege o custo da IA). Renova no dia 1º (horário de Brasília).
