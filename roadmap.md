@@ -32,4 +32,13 @@
 - [x] Clara sem o botão "refazer diagnóstico".
 - [x] Meu plano, progresso em etapas e cancelamento em Configurações.
 - [x] Senha mínima de 6 caracteres nas duas telas.
-- [ ] Teste antigo das opções a/b/c do chat falhando (aguarda a Juliana dizer se quer que eu veja).
+- [x] Teste antigo das opções a/b/c do chat atualizado.
+
+# Ajustes após o teste Sofia → Alice → Lira
+- [x] Sofia: esconder marcadores [[...]] na tela e nas cópias.
+- [x] Sofia: revelar a trilha na mesma resposta da 6ª pergunta (testar com a Anthropic).
+- [x] Alice: trecho da abertura sobre a logo.
+- [x] Lira: revisão como especialista em áreas técnicas.
+- [x] Botão de copiar em cada resposta de robô.
+- [x] "Baixar meu e-book em PDF" no chat da Lira.
+- [ ] Segurança: item crítico da verificação completa (lista das trilhas no app) aguarda decisão da Juliana.

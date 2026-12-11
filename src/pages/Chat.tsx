@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Send, Star, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Send, Star, CheckCircle2, Copy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useAgentProgress } from "@/hooks/useAgentProgress";
@@ -13,6 +13,9 @@ import { toast } from "sonner";
 import ChatMessageContent from "@/components/ChatMessage";
 import { messageUsageKey, useMessageUsage } from "@/hooks/useMessageUsage";
 import { usageWarning } from "@/lib/messageUsage";
+import { stripInternalMarkers, toPlainText } from "@/lib/messageText";
+import EbookDownload from "@/components/EbookDownload";
+import { countLiraReplies, MIN_LIRA_REPLIES } from "../../supabase/functions/_shared/ebook";
 
 interface ChatMessage {
   id?: string;
@@ -73,6 +76,18 @@ const Chat = () => {
   const isFav = agentId ? favorites.has(agentId) : false;
   const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
   const hasUserMessage = messages.some((m) => m.role === "user");
+  const showEbook = agentId === "lira" && !!sessionId && countLiraReplies(messages) >= MIN_LIRA_REPLIES;
+  const conversationKey = `${messages.length}:${messages[messages.length - 1]?.content.length ?? 0}`;
+
+  const copyMessage = async (content: string) => {
+    try {
+      await navigator.clipboard.writeText(toPlainText(content));
+      toast.success("Copiado!");
+    } catch {
+      toast.error("Não consegui copiar. Selecione o texto e copie manualmente.");
+    }
+  };
+
   const canComplete = !isSerena && !isSofia && hasUserMessage && !!lastAssistant && !isStreaming;
 
   // Guard: non-Serena chats require an active project
@@ -156,7 +171,7 @@ const Chat = () => {
             historyMessages.map((m) => ({
               id: m.id,
               role: m.role as "user" | "assistant",
-              content: m.role === "assistant" ? m.content.replace(/\[\[[^\]]*\]\]/g, "") : m.content,
+              content: m.role === "assistant" ? stripInternalMarkers(m.content) : m.content,
             }))
           );
         } else {
@@ -463,6 +478,19 @@ const Chat = () => {
                 }
               >
                 <ChatMessageContent content={msg.content} role={msg.role} />
+                {msg.role === "assistant" && !(isStreaming && i === messages.length - 1) && (
+                  <div className="flex justify-end -mb-1 mt-1">
+                    <button
+                      type="button"
+                      onClick={() => copyMessage(msg.content)}
+                      className="p-1 rounded-md text-muted-foreground/60 hover:text-foreground hover:bg-muted transition-colors"
+                      aria-label="Copiar resposta"
+                      title="Copiar"
+                    >
+                      <Copy size={14} />
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           ))}
@@ -519,6 +547,8 @@ const Chat = () => {
               {isCompleting ? "Concluindo..." : "Concluir esta etapa"}
             </button>
           )}
+
+          {showEbook && <EbookDownload sessionId={sessionId!} conversationKey={conversationKey} disabled={isStreaming} />}
 
           {usageNotice && (
             <p role="status" className="mb-2 text-xs text-muted-foreground text-center">

@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { buildAnthropicMessages, businessContext, describeAiError, pickProvider } from "../_shared/ai-messages.ts";
+import { parseSofiaAnswers, sofiaAnswersComplete, sofiaAnswerTags, TagStreamFilter, type SofiaAnswer } from "../_shared/sofia.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -667,6 +668,8 @@ O que sobra pra ela depois que você entrega: revisar o texto, trocar os exemplo
 - Proibido prometer venda, faturamento ou resultado.
 
 - Proibido inventar dado, estatística ou pesquisa. Se citar número, tem que vir da aluna ou do contexto do negócio.
+
+- Quando o produto for de área técnica (saúde, alimentação, crianças, finanças e outras em que um erro prejudica quem lê), a especialista é a autora. Lembre a autora de revisar ela mesma, como especialista, os pontos de segurança do texto (por exemplo: alimentos adequados à idade, prazos, dosagens). Nunca mande a autora "consultar um profissional" nem "conferir com" alguém da própria área dela.
 
 - Sem emoji.
 
@@ -3248,53 +3251,6 @@ function calcularTrilhaSofia(respostas: Record<number, "a" | "b" | "c">) {
   return { trilha, motivos };
 }
 
-// Filters out [[...]] markers from streamed text so users never see them,
-// while keeping the raw response (with markers) saved to the database.
-class TagStreamFilter {
-  private pending = "";
-  private inTag = false;
-
-  push(chunk: string): string {
-    let text = chunk;
-    if (this.pending) {
-      text = this.pending + text;
-      this.pending = "";
-    }
-
-    let output = "";
-    while (text.length > 0) {
-      if (this.inTag) {
-        const closeIdx = text.indexOf("]]");
-        if (closeIdx !== -1) {
-          text = text.slice(closeIdx + 2);
-          this.inTag = false;
-        } else {
-          this.pending = text;
-          return output;
-        }
-      } else {
-        const openIdx = text.indexOf("[[");
-        if (openIdx !== -1) {
-          output += text.slice(0, openIdx);
-          text = text.slice(openIdx);
-          this.inTag = true;
-        } else {
-          output += text;
-          return output;
-        }
-      }
-    }
-    return output;
-  }
-
-  flush(): string {
-    const text = this.pending;
-    this.pending = "";
-    this.inTag = false;
-    return text;
-  }
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -3543,24 +3499,25 @@ Deno.serve(async (req) => {
     const messages = [{ role: "system", content: systemPrompt }, ...safeHistory, { role: "user", content: message }];
 
     let sofiaNote: string | null = null;
+    let sofiaRespostas: Record<number, SofiaAnswer> = {};
+    let sofiaJaCalculado = false;
+    const sofiaResultNote = (r: Record<number, SofiaAnswer>, now: boolean) => {
+      const { trilha, motivos } = calcularTrilhaSofia(r);
+      return (
+        `RESULTADO_CALCULADO: trilha=${trilha}, motivos=${JSON.stringify(motivos)}. Use exatamente esses dados pra montar a revelação pra aluna. Não recalcule, não invente outro motivo.` +
+        (now
+          ? " A sexta resposta já está registrada. Faça a revelação AGORA, nesta mesma mensagem, seguindo a ETAPA 3 inteira, e termine com a pergunta de confirmação. Não diga que vai calcular nem que mostra o resultado depois."
+          : "")
+      );
+    };
     // === SOFIA: calcula trilha a partir das tags [[Qn:x]] salvas no histórico ===
     if (agent_id === "sofia") {
       const rawAll = historyArray.map((m: any) => String(m.content || "")).join("\n");
-      const respostas: Record<number, "a" | "b" | "c"> = {};
-      const re = /\[\[\s*Q([1-6])\s*:\s*([abc])\s*\]\]/gi;
-      let m: RegExpExecArray | null;
-      while ((m = re.exec(rawAll)) !== null) {
-        respostas[Number(m[1])] = m[2].toLowerCase() as "a" | "b" | "c";
-      }
-      const jaCalculado = /\[\[\s*TRILHA_CONFIRMADA\s*:/i.test(rawAll);
-      const completo = [1, 2, 3, 4, 5, 6].every((q) => respostas[q]);
-      if (completo && !jaCalculado) {
-        const { trilha, motivos } = calcularTrilhaSofia(respostas);
-        sofiaNote = `RESULTADO_CALCULADO: trilha=${trilha}, motivos=${JSON.stringify(motivos)}. Use exatamente esses dados pra montar a revelação pra aluna. Não recalcule, não invente outro motivo.`;
-        messages.push({
-          role: "system",
-          content: `RESULTADO_CALCULADO: trilha=${trilha}, motivos=${JSON.stringify(motivos)}. Use exatamente esses dados pra montar a revelação pra aluna. Não recalcule, não invente outro motivo.`,
-        });
+      sofiaRespostas = parseSofiaAnswers(rawAll);
+      sofiaJaCalculado = /\[\[\s*TRILHA_CONFIRMADA\s*:/i.test(rawAll);
+      if (sofiaAnswersComplete(sofiaRespostas) && !sofiaJaCalculado) {
+        sofiaNote = sofiaResultNote(sofiaRespostas, false);
+        messages.push({ role: "system", content: sofiaNote });
       }
     }
 
@@ -3720,6 +3677,7 @@ Deno.serve(async (req) => {
     // Mesmo formato SSE de sempre para a tela: data: {"text": "..."} e data: [DONE]
     const encoder = new TextEncoder();
     let fullResponse = "";
+    let keepPrefix = "";
     let tagFilter = new TagStreamFilter();
 
     const readable = new ReadableStream({
@@ -3739,15 +3697,58 @@ Deno.serve(async (req) => {
 
         try {
           let cur = first!;
-          while (!cur.done) {
-            emit(cur.value);
-            cur = await gen!.next();
+          // SOFIA: quando só falta uma resposta, a resposta do modelo serve para registrar a letra.
+          // Se com ela as seis ficam completas, a revelação da trilha sai nesta mesma resposta.
+          const sofiaLastAnswer =
+            agent_id === "sofia" && !sofiaNote && !sofiaJaCalculado && Object.keys(sofiaRespostas).length === 5;
+          if (sofiaLastAnswer) {
+            let buf = "";
+            while (!cur.done) {
+              buf += cur.value;
+              cur = await gen!.next();
+            }
+            const merged = { ...sofiaRespostas, ...parseSofiaAnswers(buf) };
+            if (sofiaAnswersComplete(merged) && meta.stop_reason !== "refusal") {
+              logUsage(meta, { sofia_step: "registro", ...(fallbackReason ? { fallback_reason: fallbackReason } : {}) });
+              fallbackReason = null;
+              sofiaNote = sofiaResultNote(merged, true);
+              messages.push({ role: "system", content: sofiaNote });
+              keepPrefix = sofiaAnswerTags(buf) + "\n\n";
+              fullResponse = keepPrefix;
+              let started = false;
+              if (useAnthropic) {
+                const m2: AiMeta = { provider: "anthropic", model: AI_MODEL };
+                try {
+                  for await (const t of anthropicText(m2)) {
+                    started = true;
+                    emit(t);
+                  }
+                  if (!started) throw new Error(m2.stop_reason === "refusal" ? "refusal" : "resposta vazia");
+                  meta = m2;
+                } catch (e) {
+                  if (started) throw e;
+                  fallbackReason = describeAiError(e);
+                  console.error("Anthropic falhou na revelação da Sofia, usando a reserva:", fallbackReason);
+                }
+              }
+              if (!started) {
+                meta = { provider: "lovable", model: GATEWAY_MODEL };
+                for await (const t of gatewayText(meta)) emit(t);
+              }
+            } else {
+              emit(buf);
+            }
+          } else {
+            while (!cur.done) {
+              emit(cur.value);
+              cur = await gen!.next();
+            }
           }
           // Recusa da Anthropic depois de já ter começado: descarta o trecho e refaz pela reserva.
           if (meta.provider === "anthropic" && meta.stop_reason === "refusal") {
             logUsage(meta, { discarded: true });
             fallbackReason = "refusal";
-            fullResponse = "";
+            fullResponse = keepPrefix;
             tagFilter = new TagStreamFilter();
             send(`data: ${JSON.stringify({ text: "\n\n" })}\n\n`);
             meta = { provider: "lovable", model: GATEWAY_MODEL };

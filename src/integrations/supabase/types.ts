@@ -170,6 +170,68 @@ export type Database = {
         }
         Relationships: []
       }
+      ebook_builds: {
+        Row: {
+          content: Json | null
+          created_at: string
+          id: string
+          input_tokens: number | null
+          output_tokens: number | null
+          project_id: string | null
+          session_id: string
+          source_hash: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content?: Json | null
+          created_at?: string
+          id?: string
+          input_tokens?: number | null
+          output_tokens?: number | null
+          project_id?: string | null
+          session_id: string
+          source_hash: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          content?: Json | null
+          created_at?: string
+          id?: string
+          input_tokens?: number | null
+          output_tokens?: number | null
+          project_id?: string | null
+          session_id?: string
+          source_hash?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ebook_builds_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ebook_builds_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "agent_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ebook_builds_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       kiwify_events: {
         Row: {
           created_at: string

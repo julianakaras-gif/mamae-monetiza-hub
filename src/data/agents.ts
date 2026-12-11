@@ -65,7 +65,7 @@ export const AGENTS: Record<string, Agent> = {
     role: "Identidade de Marca",
     desc: "Suas cores, fontes, jeito de falar, e gera a sua logo.",
     welcome:
-      "Oi, eu sou a Alice. Vou transformar o seu negócio numa identidade que você consegue aplicar essa semana: cores, fontes, jeito de escrever, e a sua logo, que eu mesma gero.\n\n**Quais cores você não suporta ver?**",
+      "Oi, eu sou a Alice. Vou transformar o seu negócio numa identidade que você consegue aplicar essa semana: cores, fontes, jeito de escrever, e os prompts prontos para você gerar a sua logo.\n\n**Quais cores você não suporta ver?**",
   },
   lira: {
     id: "lira",

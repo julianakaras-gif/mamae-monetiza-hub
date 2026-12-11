@@ -28,3 +28,12 @@
 
 # Message allowance display
 - The learner-facing message counter reads through useMessageUsage and src/lib/messageUsage.ts, which mirror the month start and count the chat function enforces, so Configurações and the chat warning never disagree with the block.
+
+# Sofia markers
+- Parse and strip the [[...]] markers only through supabase/functions/_shared/sofia.ts (server stream) and src/lib/messageText.ts (display and copy), so a marker split across stream chunks never reaches the learner while the saved message keeps it for the trail count.
+- When one Sofia answer is missing, chat buffers the model's reply, reads the marker and runs a second call for the reveal in the same response, because the model only learns the computed trail from the server.
+
+# E-book PDF
+- Keep the e-book assembly rules (schema, prompt, limits, fingerprint, cleanup) in supabase/functions/_shared/ebook.ts as pure functions with no Deno imports, so Vitest and the Chat screen use the same code as build-ebook.
+- build-ebook only assembles structured JSON; the PDF is rendered in the browser by src/lib/ebookPdf.ts with pdfmake 0.2 and TTF files fetched from the Fontsource CDN, so any free Google font the brand names can be embedded.
+- build-ebook streams newline-delimited JSON with keep-alive lines, because a long assembly would otherwise hit the function's idle timeout.
