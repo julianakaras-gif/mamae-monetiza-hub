@@ -25,3 +25,11 @@
 - [x] E-mail de boas-vindas da migração (vitalícia e anual) no lugar do e-mail de senha, com teste em /admin/importar.
 - [ ] Enviar o aviso prévio e, na segunda, as boas-vindas (aguarda a Juliana).
 - [ ] Aumentar a validade do link de criar senha para 24h (aguarda a Juliana, nas configurações de usuários).
+
+# Ajustes antes da aula
+- [x] Trocar de projeto em Projetos, com indicação do ativo.
+- [x] Dados do negócio enviados aos robôs.
+- [x] Clara sem o botão "refazer diagnóstico".
+- [x] Meu plano, progresso em etapas e cancelamento em Configurações.
+- [x] Senha mínima de 6 caracteres nas duas telas.
+- [ ] Teste antigo das opções a/b/c do chat falhando (aguarda a Juliana dizer se quer que eu veja).

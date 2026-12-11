@@ -20,3 +20,8 @@
 # AI provider
 - chat and complete-agent call Anthropic through the official SDK first and fall back to the Lovable AI Gateway when it fails before answering, so a learner always gets a reply; provider choice (AI_PROVIDER, including the admin-only "teste" mode) and Anthropic message shaping live in supabase/functions/_shared/ai-messages.ts as pure functions so Vitest can exercise them.
 - Keep the agent's fixed prompt alone in the cached system block; per-project or per-learner context goes into the messages, so the prompt cache keeps hitting.
+- Learner business data from Configurações reaches the robots through businessContext in supabase/functions/_shared/ai-messages.ts, appended to the variable context, never to the cached system block.
+
+# Active project
+- The active project in useProject is the single source for Trilha, Chat and robot memory; any screen that opens another project's conversation calls setProject first, so the chat never shows one project while writing to another.
+- Count project progress with countTrilhaProgress in src/data/agents.ts wherever "X de N etapas" is shown, so Projetos and Configurações match the Trilha count.

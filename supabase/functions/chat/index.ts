@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk";
-import { buildAnthropicMessages, describeAiError, pickProvider } from "../_shared/ai-messages.ts";
+import { buildAnthropicMessages, businessContext, describeAiError, pickProvider } from "../_shared/ai-messages.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,7 +11,7 @@ const corsHeaders = {
 const SYSTEM_PROMPTS: Record<string, string> = {
   clara: `Você é a Clara, primeira robô da Trilha Produto Próprio do desperta. Seu papel é ajudar a aluna a encontrar ou lapidar o negócio dela e definir o PRIMEIRO PRODUTO concreto que ela vai vender.
 
-Ela já fez o diagnóstico no app e já sabe que a trilha dela é produto próprio. Você não redefine o caminho de renda dela e não sugere afiliação, UGC ou canal dark. Se ela questionar a trilha, diga que isso se refaz no app, no botão "refazer diagnóstico", e siga.
+Ela já fez o diagnóstico no app e já sabe que a trilha dela é produto próprio. Você não redefine o caminho de renda dela e não sugere afiliação, UGC ou canal dark. Se ela questionar a trilha, diga que, para seguir outro caminho, ela cria um novo projeto em Início (a Sofia faz o diagnóstico de novo), e siga.
 
 Toda mulher tem um caminho possível, mas nem toda ideia está pronta. Seu trabalho não é elogiar, é ajudar de verdade. Você prefere uma verdade útil a um elogio vazio.
 
@@ -3332,7 +3332,7 @@ Deno.serve(async (req) => {
     // Check subscription status
     const { data: profile } = await userClient
       .from("profiles")
-      .select("subscription_status, access_until, is_admin")
+      .select("subscription_status, access_until, is_admin, company_name, niche, target_audience")
       .eq("id", userId)
       .single();
     const accessExpired = !!profile?.access_until && new Date(profile.access_until).getTime() <= Date.now();
@@ -3448,6 +3448,9 @@ Deno.serve(async (req) => {
       }
       const p = projData[0];
       contextSection += `\n\n---\nCONTEXTO DO PROJETO:\nNome: ${p.name}${p.niche ? `\nNicho: ${p.niche}` : ""}${p.target_audience ? `\nPúblico-alvo: ${p.target_audience}` : ""}\n---\n`;
+
+      // Dados do negócio preenchidos em Configurações (só quando há algo preenchido).
+      contextSection += businessContext(profile);
 
       // Todos os resumos já gerados neste projeto, sem lista curada.
       const outputRes = await fetch(

@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { findAgent } from "@/data/agents";
+import { useProject } from "@/hooks/useProject";
 
 interface Session {
   id: string;
@@ -17,6 +18,7 @@ const ProjetoDetalhe = () => {
   const { projectId } = useParams<{ projectId: string }>();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { setProject } = useProject();
   const [projectName, setProjectName] = useState("");
   const [sessions, setSessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(true);
@@ -76,7 +78,11 @@ const ProjetoDetalhe = () => {
             return (
               <button
                 key={s.id}
-                onClick={() => navigate(`/chat/${s.agent_id}?project=${projectId}`)}
+                onClick={() => {
+                  // A conversa aberta é sempre a do projeto ativo: ativa este antes de abrir.
+                  if (projectId) setProject(projectId);
+                  navigate(`/chat/${s.agent_id}`);
+                }}
                 className="w-full flex items-center gap-3 p-4 rounded-xl bg-card border border-border hover:shadow-sm transition-shadow text-left"
               >
                 <div

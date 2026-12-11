@@ -5,7 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useProject } from "@/hooks/useProject";
 import { useAdmin } from "@/hooks/useAdmin";
-import { AGENTS } from "@/data/agents";
+import { countTrilhaProgress, type TrilhaId } from "@/data/agents";
+import { accessUntilLabel, cancelMode, planLabel as formatPlan } from "@/lib/planInfo";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -13,8 +14,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-
-const TOTAL_AGENTS = Object.keys(AGENTS).length;
 
 const Configuracoes = () => {
   const { user, profile, signOut } = useAuth();
@@ -35,14 +34,11 @@ const Configuracoes = () => {
   const [savingBusiness, setSavingBusiness] = useState(false);
 
   // Section 3
-  const [projectProgress, setProjectProgress] = useState<Record<string, number>>({});
+  const [projectProgress, setProjectProgress] = useState<Record<string, { agent_id: string; completed: boolean; skipped: boolean }[]>>({});
   const [showNewProject, setShowNewProject] = useState(false);
   const [newName, setNewName] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [creating, setCreating] = useState(false);
-
-  // Section 4
-  const [showCancel, setShowCancel] = useState(false);
 
   // Section 5
   const [newPassword, setNewPassword] = useState("");
@@ -70,15 +66,14 @@ const Configuracoes = () => {
     if (!user) return;
     const { data } = await supabase
       .from("user_progress")
-      .select("agent_id, project_id")
-      .eq("user_id", user.id)
-      .eq("completed", true);
-    const counts: Record<string, number> = {};
+      .select("agent_id, project_id, completed, skipped")
+      .eq("user_id", user.id);
+    const rows: Record<string, { agent_id: string; completed: boolean; skipped: boolean }[]> = {};
     data?.forEach((r) => {
       const pid = r.project_id || "__none__";
-      counts[pid] = (counts[pid] || 0) + 1;
+      (rows[pid] ||= []).push(r);
     });
-    setProjectProgress(counts);
+    setProjectProgress(rows);
   }
 
   async function savePersonal() {
@@ -107,8 +102,8 @@ const Configuracoes = () => {
 
   async function handleChangePassword() {
     setPasswordError("");
-    if (newPassword.length < 8) {
-      setPasswordError("A senha deve ter no mínimo 8 caracteres.");
+    if (newPassword.length < 6) {
+      setPasswordError("A senha deve ter no mínimo 6 caracteres.");
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -144,13 +139,9 @@ const Configuracoes = () => {
     navigate("/login");
   }
 
-  function handleCancelPlan() {
-    const url = import.meta.env.VITE_HOTMART_CANCEL_URL;
-    if (url) window.open(url, "_blank");
-    setShowCancel(false);
-  }
-
-  const planLabel = (profile as any)?.subscription_plan || "Mensal";
+  const planLabel = formatPlan((profile as any)?.subscription_plan);
+  const accessUntil = accessUntilLabel((profile as any)?.access_until);
+  const cancel = cancelMode((profile as any)?.access_source);
   const isActive = profile?.subscription_status === "active";
 
   const cardStyle = "bg-card rounded-2xl p-7 mb-5";
@@ -265,7 +256,10 @@ const Configuracoes = () => {
                   )}
                 </div>
                 <p style={{ fontSize: 13, color: "hsl(var(--muted-foreground))" }}>
-                  {projectProgress[project.id] || 0} de {TOTAL_AGENTS} agentes concluídos
+                  {(() => {
+                    const { done, total } = countTrilhaProgress(project.trilha as TrilhaId | null, projectProgress[project.id] || []);
+                    return total > 0 ? `${done} de ${total} etapas` : "Trilha ainda não definida";
+                  })()}
                 </p>
                 <p style={{ fontSize: 12, color: "hsl(var(--muted-foreground))" }}>
                   Criado em {project.created_at ? new Date(project.created_at).toLocaleDateString("pt-BR") : "..."}
@@ -298,10 +292,14 @@ const Configuracoes = () => {
         <p className="mb-4" style={{ fontSize: 13, color: "hsl(var(--muted-foreground))" }}>
           Cadastrado em {profile ? new Date((profile as any).created_at).toLocaleDateString("pt-BR") : "..."}
         </p>
+        {accessUntil && (
+          <p className="-mt-2 mb-4 font-medium" style={{ fontSize: 14, color: "hsl(var(--primary))" }}>
+            {accessUntil}
+          </p>
+        )}
         <ul className="space-y-2 mb-6">
           {[
             "Acesso a todos os agentes",
-            "Trilha completa de 6 fases",
             "Histórico de conversas salvo por projeto",
             "Serena disponível a qualquer momento",
           ].map((item) => (
@@ -310,13 +308,11 @@ const Configuracoes = () => {
             </li>
           ))}
         </ul>
-        <button
-          onClick={() => setShowCancel(true)}
-          className="font-medium transition-all hover:opacity-80"
-          style={{ border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 14, padding: "10px 20px", color: "hsl(var(--primary))", backgroundColor: "transparent" }}
-        >
-          Cancelar meu plano
-        </button>
+        {cancel === "kiwify" && (
+          <p style={{ fontSize: 14, color: "hsl(var(--muted-foreground))" }}>
+            Para cancelar sua assinatura, use o link do e-mail de compra da Kiwify ou fale comigo.
+          </p>
+        )}
       </div>
 
       {/* SEÇÃO 5 - Segurança */}
@@ -400,26 +396,6 @@ const Configuracoes = () => {
             <button onClick={() => setShowNewProject(false)} className="flex-1 py-2.5 font-medium" style={{ color: "hsl(var(--muted-foreground))", fontSize: 15 }}>Cancelar</button>
             <button onClick={handleCreateProject} disabled={!newName.trim() || creating} className="flex-1 py-2.5 font-medium text-primary-foreground disabled:opacity-50" style={{ backgroundColor: "hsl(var(--primary))", borderRadius: 12, fontSize: 15 }}>
               {creating ? "Criando..." : "Criar projeto"}
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Modal cancelamento */}
-      <Dialog open={showCancel} onOpenChange={(v) => !v && setShowCancel(false)}>
-        <DialogContent className="bg-card" style={{ borderRadius: 20, padding: 32, maxWidth: 460 }}>
-          <DialogHeader>
-            <DialogTitle className="font-display" style={{ fontSize: 22, color: "hsl(var(--primary))" }}>Tem certeza?</DialogTitle>
-          </DialogHeader>
-          <p className="mt-2" style={{ fontSize: 15, color: "hsl(var(--primary))" }}>
-            Ao cancelar, você perde acesso no final do período pago. Seu progresso e histórico ficam salvos.
-          </p>
-          <div className="flex gap-3 mt-6">
-            <button onClick={() => setShowCancel(false)} className="flex-1 py-2.5 font-medium text-primary-foreground" style={{ backgroundColor: "hsl(var(--primary))", borderRadius: 12, fontSize: 15 }}>
-              Manter meu plano
-            </button>
-            <button onClick={handleCancelPlan} className="flex-1 py-2.5 font-medium text-primary-foreground" style={{ backgroundColor: "hsl(var(--primary))", borderRadius: 12, fontSize: 15 }}>
-              Quero cancelar
             </button>
           </div>
         </DialogContent>

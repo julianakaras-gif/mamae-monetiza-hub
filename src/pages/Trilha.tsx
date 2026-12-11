@@ -144,7 +144,7 @@ const Trilha = () => {
             </span>
           </div>
           <button
-            onClick={() => navigate("/home")}
+            onClick={() => navigate("/projetos")}
             className="transition-opacity hover:opacity-80"
             style={{ color: "hsl(var(--primary-foreground))", fontSize: 13 }}
           >

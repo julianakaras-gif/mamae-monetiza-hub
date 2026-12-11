@@ -44,3 +44,18 @@ export function describeAiError(e: unknown): string {
   const status = anyE?.status ? `${anyE.status} ` : "";
   return (status + (anyE?.message || String(e))).slice(0, 300);
 }
+
+// "Dados do negócio" de Configurações, para entrar no contexto variável (nunca no system, que é cacheado).
+// Sem nenhum campo preenchido, não manda nada.
+export function businessContext(
+  p: { company_name?: string | null; niche?: string | null; target_audience?: string | null } | null | undefined,
+): string {
+  const clean = (v: string | null | undefined, max: number) => String(v ?? "").trim().slice(0, max);
+  const lines = [
+    ["Nome da marca", clean(p?.company_name, 200)],
+    ["Nicho principal", clean(p?.niche, 300)],
+    ["Público-alvo", clean(p?.target_audience, 1000)],
+  ].filter(([, v]) => v);
+  if (lines.length === 0) return "";
+  return `\n\n---\nDADOS DO NEGÓCIO (informados pela aluna em Configurações):\n${lines.map(([k, v]) => `${k}: ${v}`).join("\n")}\n---\n`;
+}

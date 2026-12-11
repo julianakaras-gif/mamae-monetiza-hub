@@ -457,3 +457,16 @@ export function getTrilhaNodes(trilhaId: TrilhaId): string[][] {
   }
   return nodes;
 }
+
+/**
+ * Progresso de um projeto na trilha dele: etapa conta quando foi concluída ou pulada,
+ * do mesmo jeito que a página Trilha conta.
+ */
+export function countTrilhaProgress(
+  trilhaId: TrilhaId | null | undefined,
+  rows: { agent_id: string; completed?: boolean | null; skipped?: boolean | null }[],
+): { done: number; total: number } {
+  const nodes = trilhaId ? getTrilhaNodes(trilhaId) : [];
+  const doneSet = new Set(rows.filter((r) => r.completed || r.skipped).map((r) => r.agent_id));
+  return { done: nodes.filter((n) => n.some((id) => doneSet.has(id))).length, total: nodes.length };
+}
