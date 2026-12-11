@@ -25,3 +25,6 @@
 # Active project
 - The active project in useProject is the single source for Trilha, Chat and robot memory; any screen that opens another project's conversation calls setProject first, so the chat never shows one project while writing to another.
 - Count project progress with countTrilhaProgress in src/data/agents.ts wherever "X de N etapas" is shown, so Projetos and Configurações match the Trilha count.
+
+# Message allowance display
+- The learner-facing message counter reads through useMessageUsage and src/lib/messageUsage.ts, which mirror the month start and count the chat function enforces, so Configurações and the chat warning never disagree with the block.

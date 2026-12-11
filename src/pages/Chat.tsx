@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, Send, Star, CheckCircle2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,6 +11,8 @@ import { getAgentPhotoUrl } from "@/data/agentPhotos";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import ChatMessageContent from "@/components/ChatMessage";
+import { messageUsageKey, useMessageUsage } from "@/hooks/useMessageUsage";
+import { usageWarning } from "@/lib/messageUsage";
 
 interface ChatMessage {
   id?: string;
@@ -38,6 +41,8 @@ const Chat = () => {
   const { agentId } = useParams<{ agentId: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const usageNotice = usageWarning(useMessageUsage());
   const { favorites, toggleFavorite, refetch } = useAgentProgress();
   const { activeProject, activeProjectId, projects, loading: projectsLoading, loadProjects } = useProject();
 
@@ -273,6 +278,7 @@ const Chat = () => {
       toast.error(err.message || "Erro ao enviar mensagem");
     } finally {
       setIsStreaming(false);
+      queryClient.invalidateQueries({ queryKey: messageUsageKey(user?.id) });
     }
 
     // Sofia: assim que a trilha for definida no projeto, segue para a trilha
@@ -512,6 +518,12 @@ const Chat = () => {
               <CheckCircle2 size={16} />
               {isCompleting ? "Concluindo..." : "Concluir esta etapa"}
             </button>
+          )}
+
+          {usageNotice && (
+            <p role="status" className="mb-2 text-xs text-muted-foreground text-center">
+              {usageNotice}
+            </p>
           )}
 
           <div className="flex items-end gap-2">

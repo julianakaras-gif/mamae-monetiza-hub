@@ -1,11 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { accessUntilLabel, cancelMode, planLabel } from "@/lib/planInfo";
+import { accessUntilLabel, cancelMode, planDisplay, planLabel } from "@/lib/planInfo";
 import { countTrilhaProgress } from "@/data/agents";
 import { businessContext } from "../../supabase/functions/_shared/ai-messages";
 
 describe("Meu plano", () => {
-  it("mostra o plano com acento e maiúscula", () => {
-    expect(planLabel("vitalicia")).toBe("Vitalícia");
+  it("nunca chama de vitalícia o acesso das alunas migradas", () => {
+    expect(planDisplay("vitalicia", "migracao")).toEqual({
+      title: "Acesso Especial Mamãe Monetiza",
+      note: "Presente para quem comprou o Método Mamãe Monetiza com acesso vitalício.",
+    });
+    expect(planDisplay("anual", "migracao")).toEqual({
+      title: "Plano anual Mamãe Monetiza",
+      note: "Continuação do seu plano anual do Método.",
+    });
+    expect(planDisplay("anual", "kiwify")).toEqual({ title: "Anual", note: null });
+    expect(planDisplay("mensal", null)).toEqual({ title: "Mensal", note: null });
+  });
+
+  it("mostra o plano com maiúscula", () => {
     expect(planLabel("anual")).toBe("Anual");
     expect(planLabel("mensal")).toBe("Mensal");
     expect(planLabel(null)).toBe("Mensal");

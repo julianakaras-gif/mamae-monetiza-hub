@@ -6,7 +6,10 @@ import { useAuth } from "@/hooks/useAuth";
 import { useProject } from "@/hooks/useProject";
 import { useAdmin } from "@/hooks/useAdmin";
 import { countTrilhaProgress, type TrilhaId } from "@/data/agents";
-import { accessUntilLabel, cancelMode, planLabel as formatPlan } from "@/lib/planInfo";
+import { accessUntilLabel, cancelMode, planDisplay } from "@/lib/planInfo";
+import { useMessageUsage } from "@/hooks/useMessageUsage";
+import { usageLabel, usagePercent } from "@/lib/messageUsage";
+import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -139,7 +142,8 @@ const Configuracoes = () => {
     navigate("/login");
   }
 
-  const planLabel = formatPlan((profile as any)?.subscription_plan);
+  const plan = planDisplay((profile as any)?.subscription_plan, (profile as any)?.access_source);
+  const messagesUsed = useMessageUsage();
   const accessUntil = accessUntilLabel((profile as any)?.access_until);
   const cancel = cancelMode((profile as any)?.access_source);
   const isActive = profile?.subscription_status === "active";
@@ -281,21 +285,37 @@ const Configuracoes = () => {
       {/* SEÇÃO 4 - Meu plano */}
       <div className={cardStyle} style={cardBorder}>
         <h2 className="font-display mb-4" style={{ fontSize: 20, color: "hsl(var(--primary))" }}>Meu plano</h2>
-        <div className="flex items-center gap-3 mb-4">
-          <span className="font-display" style={{ fontSize: 24, color: "hsl(var(--primary))" }}>{planLabel}</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-2">
+          <span className="font-display" style={{ fontSize: 24, color: "hsl(var(--primary))" }}>{plan.title}</span>
           {isActive && (
             <span className="px-2 py-0.5 font-medium" style={{ backgroundColor: "hsl(var(--secondary))", color: "hsl(var(--primary))", borderRadius: 20, fontSize: 11 }}>
               Ativo
             </span>
           )}
         </div>
+        {plan.note && (
+          <p className="mb-2" style={{ fontSize: 14, color: "hsl(var(--primary))" }}>
+            {plan.note}
+          </p>
+        )}
+        {accessUntil && (
+          <p className="mb-2 font-medium" style={{ fontSize: 14, color: "hsl(var(--primary))" }}>
+            {accessUntil}
+          </p>
+        )}
         <p className="mb-4" style={{ fontSize: 13, color: "hsl(var(--muted-foreground))" }}>
           Cadastrado em {profile ? new Date((profile as any).created_at).toLocaleDateString("pt-BR") : "..."}
         </p>
-        {accessUntil && (
-          <p className="-mt-2 mb-4 font-medium" style={{ fontSize: 14, color: "hsl(var(--primary))" }}>
-            {accessUntil}
-          </p>
+        {messagesUsed !== null && (
+          <div className="mb-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 mb-1.5">
+              <span className="font-medium" style={{ fontSize: 14, color: "hsl(var(--primary))" }}>
+                {usageLabel(messagesUsed)}
+              </span>
+              <span style={{ fontSize: 12, color: "hsl(var(--muted-foreground))" }}>Renova no dia 1º</span>
+            </div>
+            <Progress value={usagePercent(messagesUsed)} className="h-2" aria-label="Mensagens usadas neste mês" />
+          </div>
         )}
         <ul className="space-y-2 mb-6">
           {[

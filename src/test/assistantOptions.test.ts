@@ -10,8 +10,12 @@ describe("assistant option formatting", () => {
     expect(formatAssistantOptions("a) Uma\n\nTexto b) Duas"))
       .toBe("a) Uma\n\nTexto b) Duas");
   });
-  it("preserves code and already separated options", () => {
-    const content = "`a) Uma b) Duas`\n\n```\na) Uma b) Duas\n```\n\na) Uma\nb) Duas";
+  it("preserves code", () => {
+    const content = "`a) Uma b) Duas`\n\n```\na) Uma b) Duas\n```";
     expect(formatAssistantOptions(content)).toBe(content);
+  });
+  it("keeps options already on separate lines on separate lines when rendered", () => {
+    // Uma quebra simples não vira linha nova na tela; a quebra forte ("  \n") vira.
+    expect(formatAssistantOptions("a) Uma\nb) Duas\nc) Três")).toBe("a) Uma  \nb) Duas  \nc) Três");
   });
 });
