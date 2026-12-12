@@ -57,3 +57,6 @@
 
 - [x] Nova verificação: aberturas no servidor, exclusão de mensagens bloqueada e criação de projetos com acesso ativo.
 - [x] Senha antiga do cadastro de administradora testada e recusada; alerta histórico permanece para avaliação.
+
+- [ ] Segurança: alerta histórico de senha de administradora permanece aberto; a senha antiga foi recusada no teste real, e o histórico de migrações é protegido contra edição.
+- [ ] Segurança: aviso sobre instruções nos dados do próprio negócio permanece aberto; não alterar os prompts solicitados. Aguarda avaliação da nova verificação completa.
