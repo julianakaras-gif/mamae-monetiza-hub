@@ -61,3 +61,7 @@
 - [ ] Segurança: alerta histórico de senha de administradora permanece aberto; a senha antiga foi recusada no teste real, e o histórico de migrações é protegido contra edição.
 - [ ] Segurança: aviso sobre instruções nos dados do próprio negócio permanece aberto; não alterar os prompts solicitados. Confirmado na verificação de 12/12: só afeta a conversa da própria aluna; aguarda a Juliana.
 - [x] Verificação de 12/12: restam 2 alertas (senha antiga no histórico, recusada de novo no login; instruções na própria conversa). Alerta de administradora ativar o próprio acesso marcado como aceito (ela já libera qualquer conta).
+
+# Haiku para todas e produtos mais completos (12/12)
+- [x] AI_WRITER_MODE atualizado pela Juliana no formulário (pedido: "off"); AI_MODEL_WRITER e AI_WRITER_AGENTS mantidos.
+- [x] Prompts da Lira e da Noa com recorte, estrutura, material da autora, escrita completa, temas técnicos, checagem final.
