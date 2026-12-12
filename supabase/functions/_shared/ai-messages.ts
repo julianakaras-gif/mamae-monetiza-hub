@@ -59,3 +59,38 @@ export function businessContext(
   if (lines.length === 0) return "";
   return `\n\n---\nDADOS DO NEGÓCIO (informados pela aluna em Configurações):\n${lines.map(([k, v]) => `${k}: ${v}`).join("\n")}\n---\n`;
 }
+
+export type AnthropicCallConfig = { model: string; maxTokens: number; effort: "low" | "medium"; writer: boolean };
+
+// Só as respostas de Lira/Noa usam o teste. Resumos e montagem do PDF não usam esta escolha.
+export function writerCallPlan(input: {
+  agentId: string; isAdmin: boolean; baseModel: string;
+  writerModel?: string; writerAgents?: string; writerMode?: string;
+}): AnthropicCallConfig[] {
+  const base: AnthropicCallConfig = { model: input.baseModel, maxTokens: 4096, effort: "low", writer: false };
+  const mode = (input.writerMode ?? "off").trim().toLowerCase();
+  const agents = (input.writerAgents ?? "").split(",").map((id) => id.trim().toLowerCase()).filter(Boolean);
+  const enabled = (mode === "todas" || (mode === "teste" && input.isAdmin)) && agents.includes(input.agentId);
+  if (!enabled || !input.writerModel?.trim() || input.writerModel.trim() === input.baseModel) return [base];
+  return [{ model: input.writerModel.trim(), maxTokens: 8000, effort: "medium", writer: true }, base];
+}
+
+// A reserva só é tentada antes do primeiro texto. Depois dele, o chamador continua o MESMO gerador.
+export async function startTextAttempt<T>(
+  attempts: T[],
+  create: (attempt: T) => AsyncGenerator<string>,
+  onFailure: (attempt: T, error: unknown) => void,
+): Promise<{ attempt: T; generator: AsyncGenerator<string>; first: IteratorResult<string> } | null> {
+  for (const attempt of attempts) {
+    const generator = create(attempt);
+    try {
+      const first = await generator.next();
+      if (first.done) throw new Error("resposta vazia");
+      return { attempt, generator, first };
+    } catch (error) {
+      await generator.return(undefined).catch(() => undefined);
+      onFailure(attempt, error);
+    }
+  }
+  return null;
+}

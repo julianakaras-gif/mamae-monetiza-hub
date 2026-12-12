@@ -40,6 +40,9 @@
 
 # Access and trail rules
 - Decide access only through hasActiveAccess/accessState in supabase/functions/_shared/access.ts (re-exported by src/lib/access.ts), so the route gate, the chat, complete-agent and build-ebook functions and the database's has_active_access() never disagree; "ended" means read-only (projects, chats, settings), "none" means blocked.
-- Decide whether a robot is unlocked only through stepStatus/canUseAgent/canSkipAgent in supabase/functions/_shared/trilhas.ts, used by useAgentProgress and by chat and complete-agent; its TRILHA_ORDER mirrors TRILHAS in src/data/agents.ts and src/test/trilhas.test.ts fails when they drift.
+- Keep trail definitions only in supabase/functions/_shared/trilha-defs.ts; get-trilhas serves only the authenticated learner's project trails (all for admins), and useTrilhas supplies client consumers. Shared grouping/unlock rules live in trilha-rules.ts, without trail literals, to keep other trails out of the public bundle.
+- Keep agent welcome messages only in supabase/functions/_shared/agent-welcomes.ts and deliver them through get-trilhas after authentication, so the public bundle contains no gated openings.
 - Learners never write user_progress from the browser: completing and skipping go through complete-agent, which checks the unlock rule before writing with the service role.
 - Temporary passwords are generated only on the server with strongPassword in supabase/functions/_shared/passwords.ts; the browser never generates one.
+
+- Choose writer response models only through writerCallPlan in _shared/ai-messages.ts; chat uses AI_MODEL_WRITER, AI_WRITER_AGENTS and AI_WRITER_MODE, with Sonnet → AI_MODEL → existing gateway fallback only before the first text. Summaries and build-ebook stay on AI_MODEL to keep the writer test out of PDF assembly.

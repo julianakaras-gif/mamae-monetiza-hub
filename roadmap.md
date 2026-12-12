@@ -41,7 +41,7 @@
 - [x] Lira: revisão como especialista em áreas técnicas.
 - [x] Botão de copiar em cada resposta de robô.
 - [x] "Baixar meu e-book em PDF" no chat da Lira.
-- [x] Segurança: item crítico (lista das trilhas no app) aceito pela Juliana: nomes e ordem não são segredo; prompts ficam só no servidor.
+- [x] Segurança: lista das etapas e aberturas dos robôs no servidor, entregue só após autenticação. Juliana rejeitou aceitar o alerta e pediu a correção.
 
 # Correções da verificação de segurança completa
 - [x] Senha temporária forte gerada no servidor no cadastro manual.
@@ -49,3 +49,11 @@
 - [x] Acesso encerrado: leitura liberada, envio/conclusão/PDF bloqueados também no servidor.
 - [x] Pastas "depoimentos" e "robos" sem listagem pública.
 - [ ] Conta de teste "Teste Segurança" (teste.seguranca.desperta@example.com), inativa: aguarda a Juliana dizer se quer que seja apagada.
+
+# Teste Sonnet nos robôs de produto
+- [x] Modelo por robô configurável: Lira e Noa com Sonnet só para administradora (modo teste).
+- [x] Parâmetros, fallback Sonnet → Haiku → reserva e logs de tokens.
+- [x] Testes, validação na conta admin e publicação, sem alterar PDF nem prompts.
+
+- [x] Nova verificação: aberturas no servidor, exclusão de mensagens bloqueada e criação de projetos com acesso ativo.
+- [x] Senha antiga do cadastro de administradora testada e recusada; alerta histórico permanece para avaliação.

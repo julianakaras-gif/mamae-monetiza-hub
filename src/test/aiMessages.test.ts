@@ -39,3 +39,50 @@ describe("pickProvider", () => {
     expect(pickProvider("teste", true, false)).toBe("lovable");
   });
 });
+
+import { writerCallPlan, startTextAttempt } from "../../supabase/functions/_shared/ai-messages";
+
+describe("modelo dos robôs de produto", () => {
+  const input = { agentId: "lira", isAdmin: true, baseModel: "claude-haiku-5-5", writerModel: "claude-sonnet-5-5", writerAgents: "lira,noa", writerMode: "teste" };
+  it("no teste, só administradora recebe Sonnet em Lira e Noa", () => {
+    for (const id of ["lira", "noa"]) {
+      expect(writerCallPlan({ ...input, agentId: id })).toEqual([
+        { model: "claude-sonnet-5-5", maxTokens: 8000, effort: "medium", writer: true },
+        { model: "claude-haiku-5-5", maxTokens: 4096, effort: "low", writer: false },
+      ]);
+      expect(writerCallPlan({ ...input, agentId: id, isAdmin: false }).map((c) => c.model)).toEqual(["claude-haiku-5-5"]);
+    }
+  });
+  it("todos os outros robôs continuam no AI_MODEL", () => {
+    for (const id of ["alice", "eron", "sofia", "serena"]) expect(writerCallPlan({ ...input, agentId: id }).map((c) => c.model)).toEqual(["claude-haiku-5-5"]);
+  });
+  it("off e modo inválido desligam; todas permite alunas; lista e modelo são configuráveis", () => {
+    for (const mode of ["off", "invalido"]) expect(writerCallPlan({ ...input, writerMode: mode }).length).toBe(1);
+    expect(writerCallPlan({ ...input, writerMode: "todas", isAdmin: false })[0].writer).toBe(true);
+    expect(writerCallPlan({ ...input, writerAgents: " noa , eron", agentId: "eron", writerModel: "outro-modelo" })[0].model).toBe("outro-modelo");
+    expect(writerCallPlan({ ...input, writerAgents: "noa" })[0].writer).toBe(false);
+  });
+});
+
+describe("reserva antes do primeiro texto", () => {
+  it("Sonnet falha, tenta Haiku; Haiku falha, devolve null para a reserva existente", async () => {
+    const failed: string[] = [];
+    const start = await startTextAttempt(["sonnet", "haiku"], async function* (model) {
+      if (model === "sonnet") throw new Error("falha");
+      yield "primeiro texto";
+    }, (model) => { failed.push(model); });
+    expect(start?.attempt).toBe("haiku");
+    expect(start?.first.value).toBe("primeiro texto");
+    expect(failed).toEqual(["sonnet"]);
+    expect(await startTextAttempt(["sonnet", "haiku"], async function* () { throw new Error("falha"); }, () => {})).toBeNull();
+  });
+  it("depois do primeiro texto não troca de modelo", async () => {
+    const tried: string[] = [];
+    const start = await startTextAttempt(["sonnet", "haiku"], async function* (model) {
+      tried.push(model); yield "texto"; throw new Error("falha no meio");
+    }, () => {});
+    expect(start?.attempt).toBe("sonnet");
+    await expect(start!.generator.next()).rejects.toThrow("falha no meio");
+    expect(tried).toEqual(["sonnet"]);
+  });
+});

@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk";
-import { buildAnthropicMessages, businessContext, describeAiError, pickProvider } from "../_shared/ai-messages.ts";
+import { buildAnthropicMessages, businessContext, describeAiError, pickProvider, writerCallPlan, startTextAttempt, type AnthropicCallConfig } from "../_shared/ai-messages.ts";
 import { hasActiveAccess } from "../_shared/access.ts";
 import { canUseAgent, isFreeAgent } from "../_shared/trilhas.ts";
 import { fetchProjectProgress } from "../_shared/progress-db.ts";
@@ -3545,6 +3545,11 @@ Deno.serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY");
     const AI_MODEL = Deno.env.get("AI_MODEL") || "claude-haiku-5-5";
+    const callPlan = writerCallPlan({
+      agentId: agent_id, isAdmin: profile?.is_admin === true, baseModel: AI_MODEL,
+      writerModel: Deno.env.get("AI_MODEL_WRITER"), writerAgents: Deno.env.get("AI_WRITER_AGENTS"),
+      writerMode: Deno.env.get("AI_WRITER_MODE"),
+    });
     const GATEWAY_MODEL = "google/gemini-3-flash-preview";
     const useAnthropic =
       pickProvider(Deno.env.get("AI_PROVIDER"), !!ANTHROPIC_API_KEY, profile?.is_admin === true) === "anthropic";
@@ -3574,6 +3579,8 @@ Deno.serve(async (req) => {
         JSON.stringify({
           ai: "chat",
           agent_id,
+          requested_model: callPlan[0].model,
+          writer_mode: Deno.env.get("AI_WRITER_MODE") || "off",
           provider: meta.provider,
           model: meta.model,
           input_tokens: meta.usage?.input_tokens ?? meta.usage?.prompt_tokens ?? null,
@@ -3586,14 +3593,14 @@ Deno.serve(async (req) => {
       );
 
     // Anthropic: prompt fixo do robô no system (com cache); contexto variável vai nas mensagens.
-    async function* anthropicText(meta: AiMeta): AsyncGenerator<string> {
+    async function* anthropicText(meta: AiMeta, config: AnthropicCallConfig = { model: AI_MODEL, maxTokens: 4096, effort: "low", writer: false }): AsyncGenerator<string> {
       const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY!, maxRetries: 0 });
       const stream = client.messages.stream({
-        model: AI_MODEL,
-        max_tokens: 4096,
+        model: config.model,
+        max_tokens: config.maxTokens,
         system: [{ type: "text", text: systemPromptBase, cache_control: { type: "ephemeral" } }],
         messages: buildAnthropicMessages(contextSection, safeHistory, message, sofiaNote),
-        output_config: { effort: "low" },
+        output_config: { effort: config.effort },
       } as any);
       for await (const ev of stream as any) {
         if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta" && ev.delta.text) {
@@ -3604,6 +3611,7 @@ Deno.serve(async (req) => {
       meta.usage = final.usage;
       meta.stop_reason = final.stop_reason;
       meta.model = final.model || meta.model;
+      if (final.stop_reason === "refusal" && final.content.every((b: any) => b.type !== "text" || !b.text)) throw new Error("refusal");
     }
 
     // Reserva: Lovable AI Gateway (OpenAI-compatible), como sempre funcionou.
@@ -3661,16 +3669,21 @@ Deno.serve(async (req) => {
     let fallbackReason: string | null = null;
 
     if (useAnthropic) {
-      const aMeta: AiMeta = { provider: "anthropic", model: AI_MODEL };
-      const aGen = anthropicText(aMeta);
-      try {
-        first = await aGen.next();
-        if (first.done) throw new Error(aMeta.stop_reason === "refusal" ? "refusal" : "resposta vazia");
-        meta = aMeta;
-        gen = aGen;
-      } catch (e) {
-        fallbackReason = describeAiError(e);
-        console.error("Anthropic falhou, usando a reserva (Lovable AI):", fallbackReason);
+      const attempts = callPlan.map((config) => ({ config, meta: { provider: "anthropic", model: config.model } as AiMeta }));
+      const started = await startTextAttempt(
+        attempts,
+        (attempt) => anthropicText(attempt.meta, attempt.config),
+        (attempt, error) => {
+          const reason = `${attempt.config.model}: ${describeAiError(error)}`;
+          fallbackReason = fallbackReason ? `${fallbackReason}; ${reason}` : reason;
+          logUsage(attempt.meta, { discarded: true, fallback_reason: reason, writer_attempt: attempt.config.writer });
+          console.error("Modelo falhou antes do primeiro texto, tentando a reserva:", reason);
+        },
+      );
+      if (started) {
+        meta = started.attempt.meta;
+        gen = started.generator;
+        first = started.first;
       }
     }
 
