@@ -72,7 +72,7 @@ const Trilha = () => {
 
   const projectTrilhaId = (activeProject as any)?.trilha as TrilhaId | undefined;
   const trilhaId = isAdmin && previewTrilhaId ? previewTrilhaId : projectTrilhaId;
-  const { trilhas } = useTrilhas();
+  const { trilhas, error: trilhaError, retry: retryTrilha } = useTrilhas();
   const trilha = trilhaId ? trilhas[trilhaId] : undefined;
   const nodes = useMemo(() => buildRenderNodes(trilha), [trilha]);
 
@@ -121,6 +121,11 @@ const Trilha = () => {
       verificarOnboarding();
     }
   }, [user, loading, activeProjectId, startTour, trilha, nodes, tourStarted]);
+
+  if (trilhaError) {
+    return <div className="p-8 text-center"><p>Não foi possível carregar a trilha.</p>
+      <button onClick={() => retryTrilha()} className="mt-4 text-primary underline">Tentar novamente</button></div>;
+  }
 
   if (projectsLoading || loading || !activeProjectId || !trilha) {
     return (

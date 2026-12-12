@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useAgentProgress } from "@/hooks/useAgentProgress";
 import { useProject } from "@/hooks/useProject";
+import { useTrilhas } from "@/hooks/useTrilhas";
 import { findAgent, TRILHA_LABELS, SERENA, type TrilhaId } from "@/data/agents";
 import { getAgentPhotoUrl } from "@/data/agentPhotos";
 import { Badge } from "@/components/ui/badge";
@@ -29,8 +30,6 @@ const SOFIA_AGENT = {
   name: "Sofia",
   role: "Guia de Entrada",
   desc: "",
-  welcome:
-    "Oi! Eu sou a Sofia 🌿\n\nAntes de você começar, vou te fazer 6 perguntas rápidas pra descobrir qual trilha combina com o seu momento agora.\n\nPode responder com a letra da opção. Vamos?\n\n**Me conta: você já tem algum assunto, habilidade ou experiência que as pessoas costumam te procurar pra saber?**\n\na) Sim, tenho um assunto claro\nb) Mais ou menos, tenho alguma bagagem\nc) Não, não tenho nada assim ainda",
 };
 
 const SERENA_AGENT = {
@@ -38,7 +37,6 @@ const SERENA_AGENT = {
   name: "Serena",
   role: SERENA.role,
   desc: "",
-  welcome: SERENA.welcome,
 };
 
 const Chat = () => {
@@ -49,6 +47,9 @@ const Chat = () => {
   const usageNotice = usageWarning(useMessageUsage());
   const { favorites, toggleFavorite, refetch } = useAgentProgress();
   const { activeProject, activeProjectId, projects, loading: projectsLoading, loadProjects } = useProject();
+
+  const { welcomes, error: welcomeError, retry: retryWelcomes } = useTrilhas();
+  const welcome = agentId ? welcomes[agentId] : undefined;
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -122,7 +123,7 @@ const Chat = () => {
   const ready = isSerena || !!activeProjectId;
 
   useEffect(() => {
-    if (!user || !agentId || !agent || !ready) return;
+    if (!user || !agentId || !agent || !ready || !welcome) return;
 
     const init = async () => {
       setInitializing(true);
@@ -178,11 +179,11 @@ const Chat = () => {
             }))
           );
         } else {
-          setMessages([{ role: "assistant", content: agent.welcome }]);
+          setMessages([{ role: "assistant", content: welcome }]);
         }
       } else if (readOnly) {
         // Acesso encerrado: não abre conversa nova, só mostra o que já existe.
-        setMessages([{ role: "assistant", content: agent.welcome }]);
+        setMessages([{ role: "assistant", content: welcome }]);
       } else {
         const insertData: any = { user_id: user.id, agent_id: agentId };
         if (sessionProjectId) insertData.project_id = sessionProjectId;
@@ -204,10 +205,10 @@ const Chat = () => {
         await supabase.from("messages").insert({
           session_id: sid,
           role: "assistant",
-          content: agent.welcome,
+          content: welcome,
         });
 
-        setMessages([{ role: "assistant", content: agent.welcome }]);
+        setMessages([{ role: "assistant", content: welcome }]);
       }
 
       setSessionId(sid);
@@ -215,7 +216,7 @@ const Chat = () => {
     };
 
     init();
-  }, [user, agentId, ready, sessionProjectId, readOnly]);
+  }, [user, agentId, ready, sessionProjectId, readOnly, welcome]);
 
   const sendMessage = useCallback(async () => {
     if (!input.trim() || !sessionId || isStreaming || !agent || readOnly) return;
@@ -376,6 +377,11 @@ const Chat = () => {
         <p className="text-muted-foreground">Agente não encontrado.</p>
       </div>
     );
+  }
+
+  if (welcomeError) {
+    return <div className="p-8 text-center"><p>Não foi possível carregar o robô.</p>
+      <button onClick={() => retryWelcomes()} className="mt-4 text-primary underline">Tentar novamente</button></div>;
   }
 
   if (!ready || initializing) {
