@@ -59,4 +59,5 @@
 - [x] Senha antiga do cadastro de administradora testada e recusada; alerta histórico permanece para avaliação.
 
 - [ ] Segurança: alerta histórico de senha de administradora permanece aberto; a senha antiga foi recusada no teste real, e o histórico de migrações é protegido contra edição.
-- [ ] Segurança: aviso sobre instruções nos dados do próprio negócio permanece aberto; não alterar os prompts solicitados. Aguarda avaliação da nova verificação completa.
+- [ ] Segurança: aviso sobre instruções nos dados do próprio negócio permanece aberto; não alterar os prompts solicitados. Confirmado na verificação de 12/12: só afeta a conversa da própria aluna; aguarda a Juliana.
+- [x] Verificação de 12/12: restam 2 alertas (senha antiga no histórico, recusada de novo no login; instruções na própria conversa). Alerta de administradora ativar o próprio acesso marcado como aceito (ela já libera qualquer conta).
