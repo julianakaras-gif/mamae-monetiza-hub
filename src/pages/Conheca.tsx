@@ -167,8 +167,8 @@ const Conheca = () => {
               <h3 id="plano-anual" className="text-sm font-semibold tracking-[0.16em] mb-4">ANUAL</h3>
               <p className="font-display text-4xl leading-tight">R$ 479 <span className="text-2xl">à vista</span></p>
               <p className="text-sm mt-3">ou 12x de R$ 49,54 no cartão</p>
-              <p className="text-xs leading-relaxed text-primary-foreground/70 mt-6 mb-8">
-                Depois das 100 vagas: <span className="line-through">R$ 679 (12x de R$ 70,22)</span>
+              <p className="text-xs leading-relaxed text-inherit opacity-70 mt-6 mb-8">
+                Depois das 100 vagas: R$ 679 (12x de R$ 70,22)
               </p>
               <a href="https://pay.kiwify.com.br/e9x8g4T" target="_blank" rel="noopener" className="mt-auto block rounded-pill bg-background text-primary px-4 py-3.5 text-center text-sm font-semibold hover:opacity-90 transition-opacity focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold">
                 Quero o plano anual
@@ -178,7 +178,7 @@ const Conheca = () => {
               <h3 id="plano-mensal" className="text-sm font-semibold tracking-[0.16em] text-primary mb-4">MENSAL</h3>
               <p className="font-display text-4xl leading-tight text-primary">R$ 57,90 <span className="text-2xl">por mês</span></p>
               <p className="text-sm text-muted-foreground mt-3">cancele quando quiser</p>
-              <p className="text-xs leading-relaxed text-muted-foreground mt-6 mb-8">
+              <p className="text-xs leading-relaxed text-inherit opacity-70 mt-6 mb-8">
                 Depois das 100 vagas: R$ 77,90 por mês
               </p>
               <a href="https://pay.kiwify.com.br/y3ZgAeg" target="_blank" rel="noopener" className="mt-auto block rounded-pill border border-primary text-primary px-4 py-3.5 text-center text-sm font-semibold hover:bg-primary/5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">

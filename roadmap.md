@@ -4,7 +4,10 @@
 - [x] Posicionamento de programa guiado na /conheca e login, com metadados atualizados.
 - [x] Benefícios, planos de fundadora e links Kiwify, sem mudar planos internos.
 - [x] Testes e revisão visual no computador e celular.
-- [ ] Publicação aguarda revisão e autorização da Juliana; não publicar nesta rodada.
+- [x] Revisão aprovada pela Juliana.
+- [x] Avisos "Depois das 100 vagas" com o mesmo estilo discreto, sem riscado.
+- [x] Ajuste conferido no computador e celular; 71 testes passaram.
+- [x] Versão aprovada preparada para solicitação de publicação autorizada.
 
 - [x] Trocar o nome da marca em todo o front, preservando a palavra comum "talento".
 - [x] Aplicar os novos logos, favicons e ícones de instalação.
