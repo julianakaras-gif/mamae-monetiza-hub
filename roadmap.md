@@ -1,4 +1,11 @@
 # Rebranding desperta.
+
+# Apresentação pública e preços (13/12)
+- [x] Posicionamento de programa guiado na /conheca e login, com metadados atualizados.
+- [x] Benefícios, planos de fundadora e links Kiwify, sem mudar planos internos.
+- [x] Testes e revisão visual no computador e celular.
+- [ ] Publicação aguarda revisão e autorização da Juliana; não publicar nesta rodada.
+
 - [x] Trocar o nome da marca em todo o front, preservando a palavra comum "talento".
 - [x] Aplicar os novos logos, favicons e ícones de instalação.
 - [x] Verificar telas, referências antigas e ausência de mudanças em supabase/.

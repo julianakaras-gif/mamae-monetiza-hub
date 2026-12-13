@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { Heart } from "lucide-react";
+import { Check, Heart, ShieldCheck } from "lucide-react";
 import Logo from "@/components/Logo";
 
 const passos = [
@@ -11,15 +11,15 @@ const passos = [
   {
     titulo: "Sua trilha",
     texto:
-      "cada caminho tem uma sequência de assistentes especialistas. Você conversa com um de cada vez, no seu ritmo.",
+      "cada caminho tem uma sequência de especialistas de IA. Você conversa com um de cada vez, no seu ritmo.",
   },
   {
     titulo: "Tudo conectado",
-    texto: "o que você conta para um assistente, os próximos já sabem. Você não precisa repetir sua história.",
+    texto: "o que você conta para um especialista de IA, os próximos já sabem. Você não precisa repetir sua história.",
   },
   {
     titulo: "Seus projetos",
-    texto: "organize mais de um negócio no app e acompanhe o progresso de cada um.",
+    texto: "organize mais de um negócio no programa e acompanhe o progresso de cada um.",
   },
 ];
 
@@ -37,11 +37,11 @@ const Conheca = () => {
   return (
     <div className="min-h-screen bg-background animate-fade-in">
       <Helmet>
-        <title>Conheça o app | desperta.</title>
-        <meta name="description" content="Seu talento. Seu negócio. Seu futuro." />
+        <title>desperta. | Programa guiado com especialistas de IA para mulheres criarem seu negócio digital</title>
+        <meta name="description" content="desperta. | Programa guiado com especialistas de IA para mulheres criarem seu negócio digital" />
         <link rel="canonical" href="https://sejadesperta.lovable.app/conheca" />
-        <meta property="og:title" content="Conheça o app | desperta." />
-        <meta property="og:description" content="Seu talento. Seu negócio. Seu futuro." />
+        <meta property="og:title" content="desperta. | Programa guiado com especialistas de IA para mulheres criarem seu negócio digital" />
+        <meta property="og:description" content="desperta. | Programa guiado com especialistas de IA para mulheres criarem seu negócio digital" />
         <meta property="og:url" content="https://sejadesperta.lovable.app/conheca" />
       </Helmet>
 
@@ -66,8 +66,7 @@ const Conheca = () => {
             className="text-[15px] sm:text-base leading-relaxed max-w-xl mx-auto"
             style={{ color: "hsl(var(--primary-foreground) / 0.8)" }}
           >
-            O desperta é um app com assistentes de inteligência artificial que guiam mulheres, passo a passo, a criar
-            o próprio negócio digital e chegar à primeira venda.
+            O desperta. é um programa guiado, com especialistas de IA, que te leva passo a passo do zero ao seu negócio digital e à primeira venda.
           </p>
         </div>
       </header>
@@ -127,12 +126,78 @@ const Conheca = () => {
           </p>
         </section>
 
+        <section aria-labelledby="o-que-recebe">
+          <h2 id="o-que-recebe" className="font-display text-foreground text-3xl sm:text-4xl mb-6 text-center">
+            O que você recebe
+          </h2>
+          <ul className="bg-card rounded-3xl border border-border p-6 sm:p-8 space-y-5">
+            {[
+              "Trilha guiada com especialistas de IA, um passo de cada vez",
+              "Diagnóstico com a Sofia para descobrir o seu caminho",
+              "Serena, para o lado emocional, sempre à mão",
+              "Grupo de mulheres que estão no mesmo caminho",
+              "Suporte no WhatsApp",
+              "1.500 mensagens por mês com os especialistas",
+              "Funciona no celular, como aplicativo",
+            ].map((beneficio) => (
+              <li key={beneficio} className="flex items-start gap-3 text-sm sm:text-[15px] leading-relaxed text-foreground">
+                <span className="flex-shrink-0 rounded-full bg-secondary text-primary p-1 mt-0.5" aria-hidden="true">
+                  <Check size={16} />
+                </span>
+                {beneficio}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section id="planos" aria-labelledby="titulo-planos" className="scroll-mt-6">
+          <div className="text-center mb-8">
+            <p className="inline-block rounded-pill bg-secondary px-5 py-2 text-xs sm:text-sm font-semibold text-primary mb-4">
+              Preço de fundadora: só para as primeiras 100 alunas
+            </p>
+            <h2 id="titulo-planos" className="font-display text-foreground text-3xl sm:text-4xl">
+              Escolha seu plano
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 items-stretch">
+            <article aria-labelledby="plano-anual" className="relative flex flex-col rounded-3xl bg-primary text-primary-foreground p-6 sm:p-8 shadow-card border-2 border-gold">
+              <span className="self-start rounded-pill bg-gold px-3 py-1 text-xs font-semibold text-wine-dark mb-6">
+                Mais vantajoso
+              </span>
+              <h3 id="plano-anual" className="text-sm font-semibold tracking-[0.16em] mb-4">ANUAL</h3>
+              <p className="font-display text-4xl leading-tight">R$ 479 <span className="text-2xl">à vista</span></p>
+              <p className="text-sm mt-3">ou 12x de R$ 49,54 no cartão</p>
+              <p className="text-xs leading-relaxed text-primary-foreground/70 mt-6 mb-8">
+                Depois das 100 vagas: <span className="line-through">R$ 679 (12x de R$ 70,22)</span>
+              </p>
+              <a href="https://pay.kiwify.com.br/e9x8g4T" target="_blank" rel="noopener" className="mt-auto block rounded-pill bg-background text-primary px-4 py-3.5 text-center text-sm font-semibold hover:opacity-90 transition-opacity focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold">
+                Quero o plano anual
+              </a>
+            </article>
+            <article aria-labelledby="plano-mensal" className="flex flex-col rounded-3xl bg-card border border-border p-6 sm:p-8 sm:pt-[84px]">
+              <h3 id="plano-mensal" className="text-sm font-semibold tracking-[0.16em] text-primary mb-4">MENSAL</h3>
+              <p className="font-display text-4xl leading-tight text-primary">R$ 57,90 <span className="text-2xl">por mês</span></p>
+              <p className="text-sm text-muted-foreground mt-3">cancele quando quiser</p>
+              <p className="text-xs leading-relaxed text-muted-foreground mt-6 mb-8">
+                Depois das 100 vagas: R$ 77,90 por mês
+              </p>
+              <a href="https://pay.kiwify.com.br/y3ZgAeg" target="_blank" rel="noopener" className="mt-auto block rounded-pill border border-primary text-primary px-4 py-3.5 text-center text-sm font-semibold hover:bg-primary/5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
+                Quero o plano mensal
+              </a>
+            </article>
+          </div>
+          <p className="flex items-start justify-center gap-2 text-center text-xs sm:text-sm leading-relaxed text-muted-foreground mt-6">
+            <ShieldCheck size={18} className="flex-shrink-0 text-primary mt-0.5" aria-hidden="true" />
+            <span>Garantia de 7 dias. Pagamento seguro pela Kiwify (cartão, boleto ou Pix).</span>
+          </p>
+        </section>
+
         {/* Nota */}
         <p
           className="text-[13px] leading-relaxed text-muted-foreground text-center max-w-xl mx-auto pl-4 pr-4 py-3 rounded-xl"
           style={{ border: "1px dashed hsl(var(--gold) / 0.6)" }}
         >
-          O desperta não promete faturamento nem prazo. Ele te ajuda a dar o próximo passo com clareza.
+          O desperta. não promete faturamento nem prazo. Ele te ajuda a dar o próximo passo com clareza.
         </p>
 
         {/* Botões */}
@@ -144,9 +209,7 @@ const Conheca = () => {
             Já tenho acesso
           </Link>
           <a
-            href="https://instagram.com/julianakaras.ia"
-            target="_blank"
-            rel="noopener noreferrer"
+            href="#planos"
             className="w-full sm:w-auto px-8 py-3.5 rounded-pill bg-primary text-primary-foreground font-semibold text-[15px] text-center hover:opacity-90 transition-opacity"
           >
             Quero meu acesso
