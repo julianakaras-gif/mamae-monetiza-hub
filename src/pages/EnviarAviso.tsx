@@ -160,7 +160,7 @@ const EnviarAviso = () => {
           <h1 className="font-display text-primary-foreground text-[28px]">Enviar aviso</h1>
           <button
             onClick={() => navigate("/admin")}
-            className="flex items-center gap-2 text-primary-foreground font-medium text-sm transition-opacity hover:opacity-80"
+            className="flex items-center gap-2 min-h-11 pr-3 text-primary-foreground font-medium text-sm transition-opacity hover:opacity-80"
           >
             <ArrowLeft size={16} /> Voltar ao painel
           </button>

@@ -70,6 +70,9 @@
     font-family: 'Montserrat', sans-serif;
     font-size: 16px;
     line-height: 1.6;
+    /* viewport-fit=cover: com o iPhone deitado, o conteúdo não entra atrás do recorte da tela */
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
   }
 
   p, span, li, td, th, label, input, textarea, select, button {

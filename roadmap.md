@@ -84,3 +84,6 @@
 - [x] Texto com "programa", reenvio limitado a 5 linhas (publicado).
 - [x] Tela /admin/boas-vindas e envio em segundo plano prontos; 461 pendentes; nada enviado.
 - [ ] Publicar a tela e iniciar o envio: só quando a Juliana pedir. Depois de concluído, oferecer remover a checagem de segurança de hora em hora.
+
+# Seta de voltar do chat (14/12)
+- [x] Seta volta para a página anterior do app ou, sem página anterior, para o Início; área de toque 44x44; cabeçalho respeita a área segura do iPhone. Não publicado.

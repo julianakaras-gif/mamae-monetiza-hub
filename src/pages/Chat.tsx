@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
+import { useGoBack } from "@/lib/goBack";
 import { ArrowLeft, Send, Star, CheckCircle2, Copy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -44,6 +45,9 @@ const Chat = () => {
   const { agentId } = useParams<{ agentId: string }>();
   const navigate = useNavigate();
   const { user, readOnly, profile, refreshProfile } = useAuth();
+  // Sem página anterior no app (link direto, recarga), a seta leva ao Início; nunca à Trilha,
+  // que devolve para a Sofia quando o projeto ainda não tem trilha.
+  const goBack = useGoBack(readOnly ? "/projetos" : "/home");
   const queryClient = useQueryClient();
   const usageNotice = usageWarning(useMessageUsage());
   const { favorites, toggleFavorite, refetch } = useAgentProgress();
@@ -399,11 +403,16 @@ const Chat = () => {
     <>
       <div className="flex flex-col h-[100dvh] md:h-[calc(100vh)] bg-background">
         {/* Header */}
-        <div className="flex items-center gap-2 md:gap-3 px-3 md:px-4 py-2.5 md:py-3 border-b bg-card shrink-0">
+        <div
+          className="relative z-20 flex items-center gap-1 md:gap-3 px-1.5 md:px-4 pb-1.5 md:pb-3 border-b bg-card shrink-0"
+          style={{ paddingTop: "max(0.375rem, env(safe-area-inset-top))" }}
+        >
           <button
-            onClick={() => navigate(readOnly ? "/projetos" : "/trilha")}
-            className="p-1.5 rounded-lg hover:bg-muted transition-colors"
-            aria-label={readOnly ? "Voltar para projetos" : "Voltar para a trilha"}
+            type="button"
+            onClick={goBack}
+            className="h-11 w-11 shrink-0 flex items-center justify-center rounded-lg hover:bg-muted transition-colors"
+            style={{ touchAction: "manipulation" }}
+            aria-label="Voltar"
           >
             <ArrowLeft size={18} className="text-foreground" />
           </button>

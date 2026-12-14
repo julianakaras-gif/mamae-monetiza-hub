@@ -58,7 +58,7 @@ const ProjetoDetalhe = () => {
 
   return (
     <div className="p-4 md:p-8 max-w-3xl mx-auto animate-fade-in">
-      <button onClick={() => navigate("/projetos")} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-6">
+      <button onClick={() => navigate("/projetos")} className="flex items-center gap-2 min-h-11 pr-3 text-sm text-muted-foreground hover:text-foreground mb-3">
         <ArrowLeft size={16} />
         Voltar para projetos
       </button>

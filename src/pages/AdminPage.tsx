@@ -175,8 +175,8 @@ const AdminPage = () => {
               <UserPlus size={16} /> Nova aluna
             </button>
             <button
-              onClick={() => navigate("/trilha")}
-              className="flex items-center gap-2 text-primary-foreground font-medium transition-opacity hover:opacity-80"
+              onClick={() => navigate("/home")}
+              className="flex items-center gap-2 min-h-11 pr-3 text-primary-foreground font-medium transition-opacity hover:opacity-80"
               style={{ fontSize: 14 }}
             >
               <ArrowLeft size={16} /> Voltar ao app
