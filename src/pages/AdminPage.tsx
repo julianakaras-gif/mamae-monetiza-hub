@@ -154,6 +154,13 @@ const AdminPage = () => {
               <Mail size={16} /> Enviar aviso
             </button>
             <button
+              onClick={() => navigate("/admin/boas-vindas")}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg text-primary-foreground font-medium text-sm transition-opacity hover:opacity-90"
+              style={{ backgroundColor: "hsl(var(--primary))" }}
+            >
+              <Mail size={16} /> Enviar boas-vindas
+            </button>
+            <button
               onClick={() => navigate("/admin/importar")}
               className="flex items-center gap-2 px-4 py-2 rounded-lg text-primary-foreground font-medium text-sm transition-opacity hover:opacity-90"
               style={{ backgroundColor: "hsl(var(--primary))" }}

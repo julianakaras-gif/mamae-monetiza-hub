@@ -9,3 +9,5 @@ project_id = "ikvfandpfetawidxnxbr"
     verify_jwt = false
   [functions.send-announcement]
     verify_jwt = false
+  [functions.send-migration-welcome]
+    verify_jwt = false

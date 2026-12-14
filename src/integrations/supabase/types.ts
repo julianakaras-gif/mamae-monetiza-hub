@@ -479,6 +479,79 @@ export type Database = {
           },
         ]
       }
+      welcome_run: {
+        Row: {
+          id: boolean
+          last_tick_at: string | null
+          note: string | null
+          started_at: string | null
+          started_by: string | null
+          status: string
+          updated_at: string
+          wait_until: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          last_tick_at?: string | null
+          note?: string | null
+          started_at?: string | null
+          started_by?: string | null
+          status?: string
+          updated_at?: string
+          wait_until?: string | null
+        }
+        Update: {
+          id?: boolean
+          last_tick_at?: string | null
+          note?: string | null
+          started_at?: string | null
+          started_by?: string | null
+          status?: string
+          updated_at?: string
+          wait_until?: string | null
+        }
+        Relationships: []
+      }
+      welcome_sends: {
+        Row: {
+          attempted_at: string
+          attempts: number
+          email: string
+          error: string | null
+          sent_at: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempted_at?: string
+          attempts?: number
+          email: string
+          error?: string | null
+          sent_at?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          attempted_at?: string
+          attempts?: number
+          email?: string
+          error?: string | null
+          sent_at?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "welcome_sends_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never

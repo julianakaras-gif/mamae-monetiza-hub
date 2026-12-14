@@ -78,4 +78,9 @@
 
 # Atualização automática do app (14/12)
 - [x] Página sempre da internet primeiro, ativação imediata, checagem ao abrir e ao voltar a ficar visível, aviso "Nova versão disponível." quando há mensagem em andamento, resgate de quem está com a versão antiga presa.
-- [ ] Publicar: aguarda a Juliana pedir.
+- [x] Publicado em 14/12.
+
+# Boas-vindas da migração em segundo plano (14/12)
+- [x] Texto com "programa", reenvio limitado a 5 linhas (publicado).
+- [x] Tela /admin/boas-vindas e envio em segundo plano prontos; 461 pendentes; nada enviado.
+- [ ] Publicar a tela e iniciar o envio: só quando a Juliana pedir. Depois de concluído, oferecer remover a checagem de segurança de hora em hora.

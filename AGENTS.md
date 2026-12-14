@@ -49,5 +49,5 @@
 
 # App updates
 - Register the worker only via initAppUpdates (src/lib/appUpdate.ts) and keep HTML out of the precache (NetworkFirst), so a publication reaches returning browsers.
-- Screens with unsent text or a pending answer call useBusy, so a new version shows the notice instead of reloading.
-- Keep public/sw-legacy-upgrade.js: it reopens pages held by the old worker once.
+- Screens with unsent text or a pending answer call useBusy, so an update shows a notice instead of reloading.
+- Keep public/sw-legacy-upgrade.js: it rescues pages held by the old worker.

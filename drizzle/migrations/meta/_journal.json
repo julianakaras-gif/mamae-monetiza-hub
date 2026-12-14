@@ -64,6 +64,13 @@
       "when": 1797033828473,
       "tag": "0008_protect_project_trilha_assignment",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797255247590,
+      "tag": "0009_migration_welcome_queue",
+      "breakpoints": true
     }
   ]
 }
