@@ -312,6 +312,7 @@ export type Database = {
           name: string | null
           niche: string | null
           onboarding_completed: boolean
+          password_set_at: string | null
           phone: string | null
           subscription_plan: string | null
           subscription_status: string
@@ -334,6 +335,7 @@ export type Database = {
           name?: string | null
           niche?: string | null
           onboarding_completed?: boolean
+          password_set_at?: string | null
           phone?: string | null
           subscription_plan?: string | null
           subscription_status?: string
@@ -355,6 +357,7 @@ export type Database = {
           name?: string | null
           niche?: string | null
           onboarding_completed?: boolean
+          password_set_at?: string | null
           phone?: string | null
           subscription_plan?: string | null
           subscription_status?: string
@@ -557,8 +560,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_student_access: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          last_access_at: string
+          password_login: boolean
+          user_id: string
+        }[]
+      }
       has_active_access: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      mark_password_set: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

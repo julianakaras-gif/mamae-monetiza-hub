@@ -1,16 +1,29 @@
 import { useState, useEffect, useMemo } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAdmin } from "@/hooks/useAdmin";
 import { supabase } from "@/integrations/supabase/client";
 import { AGENTS } from "@/data/agents";
-import { ArrowLeft, Search, ChevronUp, ChevronDown, Users, FolderOpen, CheckCircle, Activity, X, UserPlus, Pencil, Upload, Mail } from "lucide-react";
+import { ArrowLeft, Search, ChevronUp, ChevronDown, Users, FolderOpen, CheckCircle, Activity, X, UserPlus, Pencil, Upload, Mail, Download, LogIn, UserCheck, UserX, MailCheck } from "lucide-react";
 import CreateAlunaModal from "@/components/CreateAlunaModal";
 import EditAlunaModal from "@/components/EditAlunaModal";
+import { deliverFile } from "@/lib/download";
+import {
+  ACCESS_FILTERS,
+  accessCounters,
+  buildStudentsCsv,
+  compareLastAccess,
+  dateBrasilia,
+  lastAccessLabel,
+  matchesAccessFilter,
+  parseAccessFilter,
+  passwordLabel,
+  type AccessStudent,
+} from "@/lib/adminAccess";
 
 const ALL_AGENTS = Object.values(AGENTS);
 const TOTAL_AGENTS = ALL_AGENTS.length;
 
-type SortKey = "name" | "created_at" | "progress";
+type SortKey = "name" | "created_at" | "progress" | "last_access";
 type SortDir = "asc" | "desc";
 
 interface Aluna {
@@ -24,8 +37,22 @@ interface Aluna {
   subscription_plan: string | null;
   subscription_status: string;
   created_at: string;
+  access_until: string | null;
+  access_source: string | null;
+  migration_email_sent_at: string | null;
+  password_set_at: string | null;
+  last_access_at: string | null;
+  password_login: boolean;
   projects: { id: string; name: string; created_at: string | null }[];
   progress: { agent_id: string; completed: boolean }[];
+}
+
+function progressPercent(a: Aluna) {
+  return Math.round((a.progress.filter((p) => p.completed).length / TOTAL_AGENTS) * 100);
+}
+
+function toAccess(a: Aluna): AccessStudent {
+  return { ...a, projectCount: a.projects.length, progressPct: progressPercent(a) };
 }
 
 const AdminPage = () => {
@@ -40,6 +67,18 @@ const AdminPage = () => {
   const [selectedAluna, setSelectedAluna] = useState<Aluna | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editAluna, setEditAluna] = useState<Aluna | null>(null);
+  const [accessError, setAccessError] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const accessFilter = parseAccessFilter(searchParams.get("filtro"));
+
+  function setAccessFilter(id: string) {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (id === "todas") next.delete("filtro");
+      else next.set("filtro", id);
+      return next;
+    }, { replace: true });
+  }
 
   useEffect(() => {
     if (isAdmin) loadData();
@@ -50,7 +89,7 @@ const AdminPage = () => {
 
     const { data: profiles } = await (supabase
       .from("profiles")
-      .select("id, name, email, phone, instagram_handle, niche, target_audience, subscription_plan, subscription_status, created_at") as any)
+      .select("id, name, email, phone, instagram_handle, niche, target_audience, subscription_plan, subscription_status, created_at, access_until, access_source, migration_email_sent_at, password_set_at") as any)
       .eq("is_admin", false)
       .order("created_at", { ascending: false });
 
@@ -61,6 +100,13 @@ const AdminPage = () => {
     const { data: progress } = await supabase
       .from("user_progress")
       .select("user_id, agent_id, completed");
+
+    // Último acesso real e login com senha: só a administradora consegue ler.
+    const { data: access, error: accessErr } = await (supabase as any).rpc("admin_student_access");
+    setAccessError(!!accessErr);
+    const accessById = new Map<string, { last_access_at: string | null; password_login: boolean }>(
+      ((access as any[]) || []).map((r) => [r.user_id, r]),
+    );
 
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
@@ -74,6 +120,8 @@ const AdminPage = () => {
 
     const mapped: Aluna[] = (profiles || []).map((p) => ({
       ...p,
+      last_access_at: accessById.get(p.id)?.last_access_at ?? null,
+      password_login: accessById.get(p.id)?.password_login ?? false,
       projects: (projects || []).filter((pr) => pr.user_id === p.id).map(({ id, name, created_at }) => ({ id, name, created_at })),
       progress: (progress || []).filter((pr) => pr.user_id === p.id),
     }));
@@ -83,7 +131,7 @@ const AdminPage = () => {
   }
 
   const filtered = useMemo(() => {
-    let list = alunas;
+    let list = alunas.filter((a) => matchesAccessFilter(toAccess(a), accessFilter));
     if (search.trim()) {
       const q = search.toLowerCase();
       list = list.filter(
@@ -97,6 +145,7 @@ const AdminPage = () => {
       let cmp = 0;
       if (sortKey === "name") cmp = (a.name || "").localeCompare(b.name || "");
       else if (sortKey === "created_at") cmp = new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+      else if (sortKey === "last_access") cmp = compareLastAccess(a, b);
       else if (sortKey === "progress") {
         const pa = a.progress.filter((p) => p.completed).length;
         const pb = b.progress.filter((p) => p.completed).length;
@@ -105,23 +154,27 @@ const AdminPage = () => {
       return sortDir === "asc" ? cmp : -cmp;
     });
     return list;
-  }, [alunas, search, sortKey, sortDir]);
+  }, [alunas, search, sortKey, sortDir, accessFilter]);
+
+  const counters = useMemo(() => accessCounters(alunas.map(toAccess)), [alunas]);
+
+  function downloadCsv() {
+    const csv = buildStudentsCsv(filtered.map(toAccess));
+    const day = dateBrasilia(new Date().toISOString()).split("/").reverse().join("-");
+    void deliverFile(new Blob([csv], { type: "text/csv;charset=utf-8" }), `alunas-${accessFilter}-${day}.csv`);
+  }
 
   const totalProjects = alunas.reduce((s, a) => s + a.projects.length, 0);
   const totalDone = alunas.reduce((s, a) => s + a.progress.filter((p) => p.completed).length, 0);
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
-    else { setSortKey(key); setSortDir("asc"); }
+    else { setSortKey(key); setSortDir(key === "last_access" ? "desc" : "asc"); }
   }
 
   function SortIcon({ col }: { col: SortKey }) {
     if (sortKey !== col) return null;
     return sortDir === "asc" ? <ChevronUp size={14} /> : <ChevronDown size={14} />;
-  }
-
-  function progressPercent(a: Aluna) {
-    return Math.round((a.progress.filter((p) => p.completed).length / TOTAL_AGENTS) * 100);
   }
 
   if (adminLoading) {
@@ -208,6 +261,34 @@ const AdminPage = () => {
           ))}
         </div>
 
+        {/* Acessos */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+          {[
+            { label: "Entraram hoje", value: counters.today, icon: LogIn },
+            { label: "Já entraram (total)", value: counters.entered, icon: UserCheck },
+            { label: "Ainda não entraram", value: counters.never, icon: UserX },
+            { label: "Boas-vindas enviadas", value: counters.welcomed, icon: MailCheck },
+          ].map((c) => (
+            <div
+              key={c.label}
+              className="bg-card rounded-2xl p-5"
+              style={{ border: "1px solid hsl(var(--border))", borderLeft: "4px solid hsl(var(--gold))" }}
+            >
+              <div className="flex items-center gap-2 mb-2">
+                <c.icon size={18} style={{ color: "hsl(var(--muted-foreground))" }} />
+                <span style={{ fontSize: 12, color: "hsl(var(--muted-foreground))" }} className="uppercase tracking-widest">{c.label}</span>
+              </div>
+              <p className="font-display" style={{ fontSize: 28, color: "hsl(var(--primary))" }}>{loading ? "-" : c.value}</p>
+            </div>
+          ))}
+        </div>
+
+        {accessError && (
+          <p role="alert" className="mb-5 rounded-xl px-4 py-3" style={{ fontSize: 14, border: "1px solid hsl(var(--border))", color: "hsl(var(--primary))" }}>
+            Não foi possível carregar os acessos agora. Os números de acesso e a coluna Último acesso podem estar incompletos; recarregue a página.
+          </p>
+        )}
+
         {/* Search */}
         <div className="relative mb-5">
           <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "hsl(var(--muted-foreground))" }} />
@@ -220,6 +301,40 @@ const AdminPage = () => {
           />
         </div>
 
+        <div className="flex flex-wrap items-center gap-2 mb-5">
+          {ACCESS_FILTERS.map((f) => {
+            const on = accessFilter === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setAccessFilter(f.id)}
+                className="px-4 py-2 rounded-full text-sm font-medium transition-colors"
+                style={{
+                  border: "1px solid hsl(var(--border))",
+                  backgroundColor: on ? "hsl(var(--primary))" : "hsl(var(--card))",
+                  color: on ? "hsl(var(--primary-foreground))" : "hsl(var(--primary))",
+                }}
+              >
+                {f.label}
+              </button>
+            );
+          })}
+          <span className="ml-1" style={{ fontSize: 13, color: "hsl(var(--muted-foreground))" }}>
+            {loading ? "" : `${filtered.length} na lista`}
+          </span>
+          <button
+            type="button"
+            onClick={downloadCsv}
+            disabled={loading || filtered.length === 0}
+            className="ml-auto flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-50"
+            style={{ backgroundColor: "hsl(var(--primary))", color: "hsl(var(--primary-foreground))" }}
+          >
+            <Download size={16} /> Baixar lista (CSV)
+          </button>
+        </div>
+
         {loading ? (
           <div className="flex justify-center py-20">
             <div className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: "hsl(var(--muted-foreground))", borderTopColor: "transparent" }} />
@@ -227,7 +342,7 @@ const AdminPage = () => {
         ) : (
           <>
             {/* Desktop table */}
-            <div className="hidden md:block bg-card rounded-2xl overflow-hidden" style={{ border: "1px solid hsl(var(--border))" }}>
+            <div className="hidden md:block bg-card rounded-2xl overflow-x-auto" style={{ border: "1px solid hsl(var(--border))" }}>
               <table className="w-full text-left" style={{ fontSize: 14 }}>
                 <thead>
                   <tr style={{ backgroundColor: "hsl(var(--primary))", color: "hsl(var(--primary-foreground))" }}>
@@ -237,6 +352,8 @@ const AdminPage = () => {
                       { label: "Instagram", key: null },
                       { label: "Nicho", key: null },
                       { label: "Plano", key: null },
+                      { label: "Senha criada", key: null },
+                      { label: "Último acesso", key: "last_access" as SortKey },
                       { label: "Projetos", key: null },
                       { label: "Progresso", key: "progress" as SortKey },
                       { label: "Cadastro", key: "created_at" as SortKey },
@@ -294,6 +411,8 @@ const AdminPage = () => {
                             {a.subscription_plan || "Sem plano"}
                           </span>
                         </td>
+                        <td className="px-4 py-3 whitespace-nowrap" style={{ color: "hsl(var(--foreground))" }}>{passwordLabel(a)}</td>
+                        <td className="px-4 py-3 whitespace-nowrap" style={{ color: "hsl(var(--foreground))" }}>{lastAccessLabel(a.last_access_at)}</td>
                         <td className="px-4 py-3 text-center">{a.projects.length}</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
@@ -310,7 +429,7 @@ const AdminPage = () => {
                     );
                   })}
                   {filtered.length === 0 && (
-                    <tr><td colSpan={8} className="text-center py-10" style={{ color: "hsl(var(--muted-foreground))" }}>Nenhuma aluna encontrada.</td></tr>
+                    <tr><td colSpan={10} className="text-center py-10" style={{ color: "hsl(var(--muted-foreground))" }}>Nenhuma aluna encontrada.</td></tr>
                   )}
                 </tbody>
               </table>
@@ -349,6 +468,10 @@ const AdminPage = () => {
                     <div className="flex items-center gap-4 mt-2" style={{ fontSize: 12, color: "hsl(var(--muted-foreground))" }}>
                       <span>{a.projects.length} projeto{a.projects.length !== 1 ? "s" : ""}</span>
                       <span>{new Date(a.created_at).toLocaleDateString("pt-BR")}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1" style={{ fontSize: 12, color: "hsl(var(--muted-foreground))" }}>
+                      <span>Senha criada: {passwordLabel(a)}</span>
+                      <span>Último acesso: {lastAccessLabel(a.last_access_at)}</span>
                     </div>
                   </div>
                 );
@@ -389,6 +512,8 @@ const AdminPage = () => {
                 <Info label="Público-alvo" value={selectedAluna.target_audience} />
                 <Info label="Plano" value={selectedAluna.subscription_plan || "Sem plano"} />
                 <Info label="Cadastro" value={new Date(selectedAluna.created_at).toLocaleDateString("pt-BR")} />
+                <Info label="Senha criada" value={passwordLabel(selectedAluna)} />
+                <Info label="Último acesso" value={lastAccessLabel(selectedAluna.last_access_at)} />
               </div>
 
               {/* Projects */}

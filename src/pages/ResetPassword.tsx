@@ -101,12 +101,20 @@ const ResetPassword = () => {
 
     setLoading(true);
     const { error: updateError } = await supabase.auth.updateUser({ password });
-    setLoading(false);
 
     if (updateError) {
+      setLoading(false);
       setError("Não foi possível atualizar a senha. Tente novamente.");
       return;
     }
+
+    // Registra a data em que a senha foi criada, para o Painel Admin; se falhar, a senha já vale do mesmo jeito.
+    try {
+      await (supabase as any).rpc("mark_password_set");
+    } catch {
+      // segue normalmente
+    }
+    setLoading(false);
 
     setSuccess(true);
     setTimeout(() => navigate("/home"), 2000);

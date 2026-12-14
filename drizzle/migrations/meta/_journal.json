@@ -71,6 +71,13 @@
       "when": 1797255247590,
       "tag": "0009_migration_welcome_queue",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797261894787,
+      "tag": "0010_admin_student_access",
+      "breakpoints": true
     }
   ]
 }

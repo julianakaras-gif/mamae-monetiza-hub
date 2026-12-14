@@ -90,3 +90,7 @@
 
 # Sofia revela a trilha na 6ª resposta (14/12)
 - [x] Revelação escrita pelo sistema; 6ª resposta em letra não passa pelo modelo; conversa da Ju consertada. No ar (parte do servidor).
+
+# Acompanhamento de acessos no Painel Admin (14/12)
+- [x] Colunas Senha criada e Último acesso, contadores, filtros rápidos, ordenação e CSV da lista filtrada. Não publicado.
+- [ ] Publicar (aguarda a Juliana): a data de "Senha criada" só começa a ser registrada depois da publicação.
