@@ -4,7 +4,7 @@ import { buildAnthropicMessages, businessContext, describeAiError, pickProvider,
 import { hasActiveAccess } from "../_shared/access.ts";
 import { canUseAgent, isFreeAgent } from "../_shared/trilhas.ts";
 import { fetchProjectProgress } from "../_shared/progress-db.ts";
-import { parseSofiaAnswers, sofiaAnswersComplete, sofiaAnswerTags, TagStreamFilter, type SofiaAnswer } from "../_shared/sofia.ts";
+import { fixSofiaTags, parseSofiaAnswers, sofiaAnswersComplete, sofiaAnswerTags, sofiaTurn, TagStreamFilter, type SofiaAnswer, type SofiaTurn } from "../_shared/sofia.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -3686,6 +3686,8 @@ Deno.serve(async (req) => {
     let sofiaNote: string | null = null;
     let sofiaRespostas: Record<number, SofiaAnswer> = {};
     let sofiaJaCalculado = false;
+    let sofiaStep: SofiaTurn | null = null;
+    let sofiaStateMessage: { role: string; content: string } | null = null;
     const sofiaResultNote = (r: Record<number, SofiaAnswer>, now: boolean) => {
       const { trilha, motivos } = calcularTrilhaSofia(r);
       return (
@@ -3703,6 +3705,13 @@ Deno.serve(async (req) => {
       if (sofiaAnswersComplete(sofiaRespostas) && !sofiaJaCalculado) {
         sofiaNote = sofiaResultNote(sofiaRespostas, false);
         messages.push({ role: "system", content: sofiaNote });
+      }
+      // Enquanto faltam respostas, o sistema diz ao modelo qual pergunta está em aberto
+      // e, quando a aluna respondeu com a letra, qual alternativa ela escolheu.
+      if (!sofiaJaCalculado) sofiaStep = sofiaTurn(sofiaRespostas, message);
+      if (sofiaStep) {
+        sofiaStateMessage = { role: "system", content: sofiaStep.note };
+        messages.push(sofiaStateMessage);
       }
     }
 
@@ -3763,7 +3772,7 @@ Deno.serve(async (req) => {
         model: config.model,
         max_tokens: config.maxTokens,
         system: [{ type: "text", text: systemPromptBase, cache_control: { type: "ephemeral" } }],
-        messages: buildAnthropicMessages(contextSection, safeHistory, message, sofiaNote),
+        messages: buildAnthropicMessages(contextSection, safeHistory, message, sofiaNote ?? sofiaStep?.note),
         output_config: { effort: config.effort },
       } as any);
       for await (const ev of stream as any) {
@@ -3905,11 +3914,15 @@ Deno.serve(async (req) => {
               buf += cur.value;
               cur = await gen!.next();
             }
+            if (sofiaStep) buf = fixSofiaTags(buf, sofiaStep.question, sofiaStep.letter);
             const merged = { ...sofiaRespostas, ...parseSofiaAnswers(buf) };
             if (sofiaAnswersComplete(merged) && meta.stop_reason !== "refusal") {
               logUsage(meta, { sofia_step: "registro", ...(fallbackReason ? { fallback_reason: fallbackReason } : {}) });
               fallbackReason = null;
               sofiaNote = sofiaResultNote(merged, true);
+              // a nota de "pergunta em aberto" não vale mais: as seis estão respondidas
+              if (sofiaStateMessage) messages.splice(messages.indexOf(sofiaStateMessage), 1);
+              sofiaStep = null;
               messages.push({ role: "system", content: sofiaNote });
               keepPrefix = sofiaAnswerTags(buf) + "\n\n";
               fullResponse = keepPrefix;
@@ -3959,6 +3972,9 @@ Deno.serve(async (req) => {
         // Flush any remaining text that was held while waiting for a tag close
         const flushed = tagFilter.flush();
         if (flushed) send(`data: ${JSON.stringify({ text: flushed })}\n\n`);
+
+        // SOFIA: no texto salvo fica só o marcador da pergunta que estava em aberto
+        if (sofiaStep && fullResponse) fullResponse = fixSofiaTags(fullResponse, sofiaStep.question, sofiaStep.letter);
 
         // SOFIA: grava a trilha confirmada no projeto
         if (agent_id === "sofia" && project_id && fullResponse) {

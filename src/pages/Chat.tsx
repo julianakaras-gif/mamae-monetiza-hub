@@ -549,7 +549,7 @@ const Chat = () => {
           <div ref={messagesEndRef} />
         </div>
 
-        {!isSerena && <div id="serena-chat-dock" className="h-[88px] shrink-0" />}
+        {!isSerena && <div id="serena-chat-dock" className="relative h-[88px] shrink-0" />}
 
         {/* Footer */}
         <div

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate, useLocation } from "react-router-dom";
 import { X } from "lucide-react";
 import { SERENA } from "@/data/agents";
@@ -38,41 +39,25 @@ const SerenaFAB = () => {
   const size = isChat ? 44 : FAB_SIZE;
   const width = isChat ? 112 : FAB_SIZE;
   const height = isChat ? 80 : FAB_SIZE + 34;
-  const manuallyMoved = useRef(false);
+  // No chat, o botão mora dentro da faixa reservada acima da caixa de mensagem (a "doca"):
+  // acompanha a faixa quando a caixa cresce ou o teclado abre, e por isso nunca fica em cima
+  // da caixa nem do texto abaixo dela. Só passa a flutuar se a aluna arrastar.
+  const [dock, setDock] = useState<HTMLElement | null>(null);
+  const [moved, setMoved] = useState(false);
 
-  // Initialize position (saved or default: right-center)
   useEffect(() => {
-    manuallyMoved.current = false;
+    setMoved(false);
     if (isChat) {
-      let dock: Element | null = null;
-      const place = () => {
-        if (!dock || manuallyMoved.current) return;
-        const rect = dock.getBoundingClientRect();
-        setPos(clamp(rect.right - width - MARGIN, rect.top + 5, width, height));
-      };
-      const observer = new ResizeObserver(place);
-      const attach = () => {
-        const next = document.getElementById("serena-chat-dock");
-        if (next === dock) return;
-        observer.disconnect();
-        dock = next;
-        if (dock) observer.observe(dock);
-        place();
-      };
+      const attach = () => setDock(document.getElementById("serena-chat-dock"));
       const mutations = new MutationObserver(attach);
       mutations.observe(document.body, { childList: true, subtree: true });
-      const resize = () => {
-        if (manuallyMoved.current) setPos((p) => p ? clamp(p.x, p.y, width, height) : p);
-        else place();
-      };
+      const resize = () => setPos((p) => (p ? clamp(p.x, p.y, width, height) : p));
       attach();
       window.addEventListener("resize", resize);
-      window.visualViewport?.addEventListener("resize", resize);
       return () => {
-        observer.disconnect();
         mutations.disconnect();
         window.removeEventListener("resize", resize);
-        window.visualViewport?.removeEventListener("resize", resize);
+        setDock(null);
       };
     }
     const saved = loadPos();
@@ -86,11 +71,14 @@ const SerenaFAB = () => {
     return () => window.removeEventListener("resize", onResize);
   }, [isChat, location.pathname, width, height]);
 
-  if (location.pathname === "/chat/serena" || !pos) return null;
+  const docked = isChat && !moved;
+  if (location.pathname === "/chat/serena") return null;
+  if (isChat ? !dock : !pos) return null;
 
   const onPointerDown = (e: React.PointerEvent) => {
     e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = { startX: e.clientX, startY: e.clientY, origX: pos.x, origY: pos.y, moved: false };
+    const box = (e.currentTarget.closest("[data-serena-fab]") as HTMLElement).getBoundingClientRect();
+    dragRef.current = { startX: e.clientX, startY: e.clientY, origX: box.left, origY: box.top, moved: false };
     setDragging(true);
   };
 
@@ -101,7 +89,7 @@ const SerenaFAB = () => {
     const dy = e.clientY - d.startY;
     if (!d.moved && Math.hypot(dx, dy) > 4) d.moved = true;
     if (d.moved) {
-      manuallyMoved.current = true;
+      if (isChat) setMoved(true);
       setPos(clamp(d.origX + dx, d.origY + dy, width, height));
     }
   };
@@ -113,6 +101,10 @@ const SerenaFAB = () => {
     if (d?.moved) {
       if (!isChat) {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(pos)); } catch {}
+      } else {
+        // solto em cima da caixa de mensagem: volta para a faixa reservada
+        const composer = document.querySelector("[data-chat-composer]")?.getBoundingClientRect();
+        if (composer && pos && pos.y + height > composer.top) setMoved(false);
       }
     } else {
       setShowTooltip((v) => !v);
@@ -121,13 +113,13 @@ const SerenaFAB = () => {
   };
 
   // Tooltip opens to the left if FAB is on the right half
-  const tooltipOnLeft = pos.x > window.innerWidth / 2;
+  const tooltipOnLeft = docked || !pos || pos.x > window.innerWidth / 2;
 
-  return (
+  const fab = (
     <div
-      className="fixed z-50 flex flex-col items-center"
+      className={`${docked ? "absolute" : "fixed"} z-50 flex flex-col items-center`}
       data-serena-fab
-      style={{ left: pos.x, top: pos.y, touchAction: "none" }}
+      style={docked || !pos ? { right: MARGIN, top: 4, touchAction: "none" } : { left: pos.x, top: pos.y, touchAction: "none" }}
     >
       {showTooltip && (
         <div
@@ -193,6 +185,8 @@ const SerenaFAB = () => {
       </div>
     </div>
   );
+
+  return isChat && dock ? createPortal(fab, dock) : fab;
 };
 
 export default SerenaFAB;

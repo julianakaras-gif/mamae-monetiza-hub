@@ -100,6 +100,14 @@
   }
 }
 
+/* No celular, campo com letra menor que 16px faz o Safari do iPhone dar zoom ao tocar.
+   Vale para todo campo de texto, inclusive os que definem o tamanho no próprio elemento. */
+@media (max-width: 767px) {
+  input, textarea, select, [contenteditable="true"] {
+    font-size: 16px !important;
+  }
+}
+
 @keyframes fadeIn {
   from {
     opacity: 0;
