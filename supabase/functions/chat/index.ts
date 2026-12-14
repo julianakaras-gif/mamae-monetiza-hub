@@ -4,8 +4,8 @@ import { buildAnthropicMessages, businessContext, describeAiError, pickProvider,
 import { hasActiveAccess } from "../_shared/access.ts";
 import { canUseAgent, isFreeAgent } from "../_shared/trilhas.ts";
 import { fetchProjectProgress } from "../_shared/progress-db.ts";
-import { fixSofiaTags, parseSofiaAnswers, sofiaAnswersComplete, sofiaAnswerTags, sofiaTurn, stripSofiaAnswerTags, TagStreamFilter, type SofiaAnswer, type SofiaTurn } from "../_shared/sofia.ts";
-import { calcularTrilhaSofia, sofiaDirectReply, sofiaReveal, sofiaRevealed } from "../_shared/sofia-trilha.ts";
+import { ensureSofiaQuestion, fixSofiaTags, parseSofiaAnswers, sofiaAnswersComplete, sofiaAnswerTags, sofiaTurn, stripSofiaAnswerTags, TagStreamFilter, type SofiaAnswer, type SofiaTurn } from "../_shared/sofia.ts";
+import { calcularTrilhaSofia, sofiaConfirmReply, sofiaDirectReply, sofiaReveal, sofiaRevealed } from "../_shared/sofia-trilha.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -3575,7 +3575,12 @@ Deno.serve(async (req) => {
         messages.push(sofiaStateMessage);
       }
       // Sexta resposta em letra, ou seis respostas sem revelação: quem responde é o sistema.
-      if (!sofiaJaCalculado) sofiaDirect = sofiaDirectReply(sofiaRespostas, message, sofiaRevealed(historyArray));
+      if (!sofiaJaCalculado) {
+        sofiaDirect =
+          sofiaDirectReply(sofiaRespostas, message, sofiaRevealed(historyArray)) ??
+          // "sim" logo depois da revelação: o sistema confirma a trilha revelada
+          (sofiaAnswersComplete(sofiaRespostas) ? sofiaConfirmReply(historyArray, message) : null);
+      }
       if (sofiaDirect) sofiaStep = null;
     }
 
@@ -3773,17 +3778,18 @@ Deno.serve(async (req) => {
 
         try {
           let cur = first!;
-          // SOFIA: quando só falta uma resposta, a resposta do modelo serve para registrar a letra.
-          // Se com ela as seis ficam completas, a revelação da trilha sai nesta mesma resposta.
-          const sofiaLastAnswer =
-            agent_id === "sofia" && !sofiaDirect && !sofiaNote && !sofiaJaCalculado && Object.keys(sofiaRespostas).length === 5;
+          // SOFIA, durante as perguntas: a resposta do modelo é conferida antes de ir para a tela.
+          // Se com ela as seis ficam completas, a revelação da trilha sai nesta mesma resposta;
+          // senão, a mensagem tem de trazer a pergunta que o sistema espera.
+          const sofiaLastAnswer = agent_id === "sofia" && !sofiaDirect && !sofiaJaCalculado && !!sofiaStep;
           if (sofiaLastAnswer) {
             let buf = "";
             while (!cur.done) {
               buf += cur.value;
               cur = await gen!.next();
             }
-            if (sofiaStep) buf = fixSofiaTags(buf, sofiaStep.question, sofiaStep.letter);
+            const step = sofiaStep!;
+            buf = fixSofiaTags(buf, step.question, step.letter);
             const merged = { ...sofiaRespostas, ...parseSofiaAnswers(buf) };
             if (sofiaAnswersComplete(merged) && meta.stop_reason !== "refusal") {
               logUsage(meta, { sofia_step: "registro", ...(fallbackReason ? { fallback_reason: fallbackReason } : {}) });
@@ -3794,7 +3800,7 @@ Deno.serve(async (req) => {
               fullResponse = keepPrefix;
               emit(sofiaReveal(merged));
             } else {
-              emit(buf);
+              emit(meta.stop_reason === "refusal" ? buf : ensureSofiaQuestion(buf, step.question));
             }
           } else {
             while (!cur.done) {

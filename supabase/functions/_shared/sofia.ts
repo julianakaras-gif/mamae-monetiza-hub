@@ -145,3 +145,78 @@ export function fixSofiaTags(text: string, question: number, letter: SofiaAnswer
 export function stripSofiaAnswerTags(text: string): string {
   return text.replace(/[ \t]*\[\[\s*Q[1-6]\s*:\s*[abc]\s*\]\][ \t]*/gi, "").replace(/\n{3,}/g, "\n\n").trimEnd();
 }
+
+// ===== A pergunta que aparece na tela é a que o sistema espera =====
+// Texto das seis perguntas, igual ao das instruções da Sofia. Serve para conferir a resposta do
+// modelo e, se ele repetir, pular ou trocar a pergunta, mostrar a pergunta certa no lugar.
+// `extra` são outras redações das alternativas (a abertura mostra a pergunta 1 com outras palavras).
+export const SOFIA_QUESTIONS: { stem: string; options: [string, string, string]; extra?: string[] }[] = [
+  {
+    stem: "Existe alguma coisa que as pessoas já procuram você pra pedir ajuda?",
+    options: ["Sim, tem um assunto que sempre me perguntam", "Mais ou menos, mas não sei se vira produto", "Não, hoje eu não tenho nada pra ensinar"],
+    extra: ["Sim, tenho um assunto claro", "Mais ou menos, tenho alguma bagagem", "Não, não tenho nada assim ainda"],
+  },
+  {
+    stem: "E aparecer em vídeo, como você se sente?",
+    options: ["Tranquila, apareço de rosto e falo normal", "Só se for a mão, a voz ou o produto. Rosto não.", "Não quero aparecer de jeito nenhum"],
+  },
+  {
+    stem: "Sendo honesta: quanto tempo por dia você tem de verdade?",
+    options: ["Menos de 30 minutos, e é picado", "Entre 30 minutos e 1 hora", "Mais de 1 hora, consigo um bloco"],
+  },
+  {
+    stem: "Você prefere criar uma coisa sua do zero ou trabalhar com algo que já existe?",
+    options: ["Criar uma coisa minha", "Trabalhar com o que já existe e está pronto", "Fazer trabalho pra outras pessoas, com prazo e entrega"],
+  },
+  {
+    stem: "Como você é com coisa que demora pra dar resultado?",
+    options: ["Sou constante, faço mesmo sem ver retorno ainda", "Depende do dia", "Preciso ver resposta rápido ou eu desanimo"],
+  },
+  {
+    stem: "E conversar com gente pra vender, no WhatsApp ou no direct?",
+    options: ["Consigo, é só destravar a vergonha", "Prefiro conversa profissional: proposta, e-mail, orçamento", "Prefiro não falar com ninguém"],
+  },
+];
+
+const plain = (s: string) =>
+  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+export function sofiaQuestionText(n: number): string {
+  const q = SOFIA_QUESTIONS[n - 1];
+  return `**${q.stem}**\n\na) ${q.options[0]}\nb) ${q.options[1]}\nc) ${q.options[2]}`;
+}
+
+// Quais das seis perguntas um texto faz: conta a pergunta quando aparecem pelo menos duas das
+// suas alternativas.
+export function sofiaAskedQuestions(text: string): number[] {
+  const hay = ` ${plain(text)} `;
+  const out: number[] = [];
+  SOFIA_QUESTIONS.forEach((q, i) => {
+    const hits = (list: string[]) => list.filter((o) => hay.includes(` ${plain(o)} `)).length;
+    if (hits(q.options) >= 2 || hits(q.extra ?? []) >= 2) out.push(i + 1);
+  });
+  return out;
+}
+
+// Confere a resposta do modelo durante as perguntas (texto já com os marcadores acertados por
+// fixSofiaTags). Resposta registrada: a mensagem tem de fazer a pergunta seguinte. Não
+// registrada: tem de refazer a mesma. Se o modelo repetiu, pulou ou trocou a pergunta, fica a
+// reação dele e entra a pergunta certa, com o texto fixo.
+export function ensureSofiaQuestion(text: string, question: number): string {
+  const registered = !!parseSofiaAnswers(text)[question];
+  const expected = registered ? question + 1 : question;
+  if (expected > 6) return text;
+  const tags = sofiaAnswerTags(text);
+  const body = stripSofiaAnswerTags(text);
+  const asked = sofiaAskedQuestions(body);
+  if (asked.length === 1 && asked[0] === expected) return text;
+  let lead: string;
+  if (asked.length === 0) {
+    lead = body.trim(); // não fez pergunta nenhuma: a certa entra depois do que ele disse
+  } else {
+    const first = body.split(/\n\s*\n/)[0].trim();
+    const usable = first && first.length <= 240 && !first.includes("?") && sofiaAskedQuestions(first).length === 0 && !/^[abc]\)/im.test(first);
+    lead = usable ? first : registered ? "Anotado." : "Não consegui encaixar sua resposta em uma das opções. Pode responder com a letra?";
+  }
+  return [lead, sofiaQuestionText(expected), tags].filter(Boolean).join("\n\n");
+}

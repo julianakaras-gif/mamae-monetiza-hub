@@ -140,11 +140,11 @@ export function calcularTrilhaSofia(respostas: Record<number, "a" | "b" | "c">) 
 
 export type SofiaTrilha = "pp" | "af" | "ugc" | "dk";
 
-const TRILHA_TEXTO: Record<SofiaTrilha, { nome: string; resumo: string }> = {
-  af: { nome: "Afiliação", resumo: "Nela você busca a primeira comissão vendendo o produto de outra pessoa, sem criar nada." },
-  ugc: { nome: "UGC", resumo: "Nela você busca o primeiro trabalho pago gravando vídeo caseiro de produto pra marcas, sem precisar de seguidores." },
-  pp: { nome: "Produto Próprio", resumo: "Nela você busca a primeira venda de um produto criado por você." },
-  dk: { nome: "Canal Dark", resumo: "Nela você busca a primeira monetização de um canal sem aparecer, com vídeo gerado por IA." },
+const TRILHA_TEXTO: Record<SofiaTrilha, { nome: string; robo: string; resumo: string }> = {
+  af: { nome: "Afiliação", robo: "a **Bia**", resumo: "Nela você busca a primeira comissão vendendo o produto de outra pessoa, sem criar nada." },
+  ugc: { nome: "UGC", robo: "a **Manu**", resumo: "Nela você busca o primeiro trabalho pago gravando vídeo caseiro de produto pra marcas, sem precisar de seguidores." },
+  pp: { nome: "Produto Próprio", robo: "a **Clara**", resumo: "Nela você busca a primeira venda de um produto criado por você." },
+  dk: { nome: "Canal Dark", robo: "o **Bill**", resumo: "Nela você busca a primeira monetização de um canal sem aparecer, com vídeo gerado por IA." },
 };
 const ORDEM: SofiaTrilha[] = ["af", "ugc", "pp", "dk"];
 
@@ -192,4 +192,22 @@ export function sofiaDirectReply(answers: Record<number, SofiaAnswer>, message: 
   const letter = readSofiaLetter(message);
   if (!letter) return null;
   return `[[Q6:${letter}]]\n\n${sofiaReveal({ ...answers, 6: letter })}`;
+}
+
+// "Sim" claro e curto para a pergunta "essa trilha faz sentido pra você?". Qualquer coisa além
+// disso (dúvida, outra trilha, "sim, mas...") devolve false e fica com o modelo.
+export function readSofiaYes(message: string): boolean {
+  const t = String(message || "").trim().toLowerCase().replace(/[\s.!,]+$/g, "");
+  return /^(sim|s|ss|isso|isso mesmo|faz sentido|faz sim|faz sentido sim|sim,? faz sentido|pode ser|confirmo|confirmado|quero|quero essa|quero essa trilha|quero sim|sim,? quero|vamos|vamos nessa|bora|ok|okay|fechado|claro|com certeza|perfeito|combinado)$/.test(t);
+}
+
+// A aluna respondeu "sim" logo depois da revelação do sistema: o próprio sistema confirma a
+// trilha revelada e indica o primeiro robô. A trilha só entra no projeto pelo marcador
+// [[TRILHA_CONFIRMADA:xx]], então a confirmação também não pode depender do modelo.
+export function sofiaConfirmReply(history: Msg[], message: string): string | null {
+  const last = [...history].reverse().find((m) => m?.role === "assistant");
+  const m = String(last?.content ?? "").match(/\[\[\s*RESULTADO\s*:\s*(af|ugc|pp|dk)\s*\]\]/i);
+  if (!m || !readSofiaYes(message)) return null;
+  const t = TRILHA_TEXTO[m[1].toLowerCase() as SofiaTrilha];
+  return `Fechado: sua trilha é **${t.nome}**.\n\nAgora você segue com ${t.robo}, que é o primeiro passo dessa trilha.\n\n[[TRILHA_CONFIRMADA:${m[1].toLowerCase()}]]`;
 }

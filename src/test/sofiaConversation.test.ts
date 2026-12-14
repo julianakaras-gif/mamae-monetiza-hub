@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fixSofiaTags, parseSofiaAnswers, sofiaOpenQuestion, sofiaTurn, stripSofiaAnswerTags, type SofiaAnswer } from "../../supabase/functions/_shared/sofia";
-import { calcularTrilhaSofia, sofiaDirectReply, sofiaReveal, sofiaRevealed } from "../../supabase/functions/_shared/sofia-trilha";
+import { ensureSofiaQuestion, fixSofiaTags, parseSofiaAnswers, sofiaAskedQuestions, sofiaQuestionText, sofiaOpenQuestion, sofiaTurn, stripSofiaAnswerTags, type SofiaAnswer } from "../../supabase/functions/_shared/sofia";
+import { calcularTrilhaSofia, readSofiaYes, sofiaConfirmReply, sofiaDirectReply, sofiaReveal, sofiaRevealed } from "../../supabase/functions/_shared/sofia-trilha";
 
 type Msg = { role: "user" | "assistant"; content: string };
 const NOMES = { pp: "Produto Próprio", af: "Afiliação", ugc: "UGC", dk: "Canal Dark" } as const;
@@ -11,14 +11,17 @@ function serverStep(history: Msg[], message: string) {
   const raw = history.map((m) => m.content).join("\n");
   const answers = parseSofiaAnswers(raw);
   const open = sofiaOpenQuestion(answers);
-  const direct = sofiaDirectReply(answers, message, sofiaRevealed(history));
+  const direct =
+    sofiaDirectReply(answers, message, sofiaRevealed(history)) ??
+    (open === null ? sofiaConfirmReply(history, message) : null);
   let reply: string;
   if (direct) {
     reply = direct;
   } else {
     const turn = sofiaTurn(answers, message);
-    const model = `Entendi.\n\nPergunta ${(open ?? 6) + 1}?\n\n[[Q1:b]] [[Q5:c]]`;
-    reply = turn ? fixSofiaTags(model, turn.question, turn.letter) : stripSofiaAnswerTags(model);
+    // o modelo teimoso repete a pergunta que acabou de ser respondida
+    const model = `Entendi.\n\n${open ? sofiaQuestionText(open) : "Posso explicar a Afiliação."}\n\n[[Q1:b]] [[Q5:c]]`;
+    reply = turn ? ensureSofiaQuestion(fixSofiaTags(model, turn.question, turn.letter), turn.question) : stripSofiaAnswerTags(model);
   }
   history.push({ role: "user", content: message }, { role: "assistant", content: reply });
   return { open, reply, usedModel: !direct };
@@ -52,8 +55,11 @@ describe("Sofia: conversa inteira de 6 perguntas só com letras", () => {
       expect(saved).toEqual(expected);
 
       // as cinco primeiras passam pelo modelo; nenhuma revela nada
-      for (const s of steps.slice(0, 5)) {
+      for (const [i, s] of steps.slice(0, 5).entries()) {
         expect(s.usedModel).toBe(true);
+        // a mensagem que vai para a tela faz só a pergunta seguinte, nunca a que já foi respondida
+        expect(sofiaAskedQuestions(s.reply)).toEqual([i + 2]);
+        expect(s.reply.startsWith("Entendi.")).toBe(true);
         expect(s.reply).not.toContain("[[RESULTADO:");
       }
 
@@ -113,4 +119,38 @@ describe("Sofia: conversa inteira de 6 perguntas só com letras", () => {
     history.push({ role: "user", content: "C" }, { role: "assistant", content: "[[Q6:c]]\n\nA trilha que combina com você é UGC." });
     expect(sofiaRevealed(history)).toBe(true);
   });
+
+  it("resposta do modelo que já faz a pergunta certa fica como ele escreveu", () => {
+    const ok = `Certo.\n\n${sofiaQuestionText(3)}\n\n[[Q2:a]]`;
+    expect(ensureSofiaQuestion(ok, 2)).toBe(ok);
+  });
+
+  it("resposta em texto não registrada: a tela refaz a mesma pergunta, não a seguinte", () => {
+    const out = ensureSofiaQuestion(`Entendi o seu ponto.\n\n${sofiaQuestionText(4)}`, 3);
+    expect(sofiaAskedQuestions(out)).toEqual([3]);
+    const noQuestion = ensureSofiaQuestion("Isso é dos próximos robôs.", 3);
+    expect(noQuestion.startsWith("Isso é dos próximos robôs.")).toBe(true);
+    expect(sofiaAskedQuestions(noQuestion)).toEqual([3]);
+  });
+
+  it("a abertura conta como pergunta 1", () => {
+    expect(sofiaAskedQuestions("a) Sim, tenho um assunto claro\nb) Mais ou menos, tenho alguma bagagem\nc) Não, não tenho nada assim ainda")).toEqual([1]);
+  });
+
+  it('"sim" logo depois da revelação: o sistema confirma a trilha revelada e indica o primeiro robô', () => {
+    const { history } = runConversation(["A", "A", "C", "C", "B", "C"]);
+    for (const yes of ["Sim", "sim!", "Faz sentido", "quero essa", "ok"]) expect(readSofiaYes(yes)).toBe(true);
+    for (const no of ["sim, mas quero entender a Afiliação", "não", "qual a diferença?", "prefiro UGC"]) expect(readSofiaYes(no)).toBe(false);
+    const s = serverStep(history, "Sim");
+    expect(s.usedModel).toBe(false);
+    expect(s.reply).toContain("[[TRILHA_CONFIRMADA:pp]]");
+    expect(s.reply).toContain("a **Clara**");
+  });
+
+  it('"sim" depois de uma conversa sobre outra trilha fica com o modelo', () => {
+    const { history } = runConversation(["A", "A", "C", "C", "B", "C"]);
+    serverStep(history, "Quero entender melhor a Afiliação");
+    expect(serverStep(history, "Sim").usedModel).toBe(true);
+  });
 });
+
