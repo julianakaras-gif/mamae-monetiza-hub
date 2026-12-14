@@ -87,3 +87,6 @@
 
 # Seta de voltar do chat (14/12)
 - [x] Seta volta para a página anterior do app ou, sem página anterior, para o Início; área de toque 44x44; cabeçalho respeita a área segura do iPhone. Não publicado.
+
+# Sofia revela a trilha na 6ª resposta (14/12)
+- [x] Revelação escrita pelo sistema; 6ª resposta em letra não passa pelo modelo; conversa da Ju consertada. No ar (parte do servidor).

@@ -4,7 +4,8 @@ import { buildAnthropicMessages, businessContext, describeAiError, pickProvider,
 import { hasActiveAccess } from "../_shared/access.ts";
 import { canUseAgent, isFreeAgent } from "../_shared/trilhas.ts";
 import { fetchProjectProgress } from "../_shared/progress-db.ts";
-import { fixSofiaTags, parseSofiaAnswers, sofiaAnswersComplete, sofiaAnswerTags, sofiaTurn, TagStreamFilter, type SofiaAnswer, type SofiaTurn } from "../_shared/sofia.ts";
+import { fixSofiaTags, parseSofiaAnswers, sofiaAnswersComplete, sofiaAnswerTags, sofiaTurn, stripSofiaAnswerTags, TagStreamFilter, type SofiaAnswer, type SofiaTurn } from "../_shared/sofia.ts";
+import { calcularTrilhaSofia, sofiaDirectReply, sofiaReveal, sofiaRevealed } from "../_shared/sofia-trilha.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -3282,142 +3283,6 @@ for (const key of Object.keys(SYSTEM_PROMPTS)) {
   SYSTEM_PROMPTS[key] += REGRA_EXEMPLOS + REGRA_PUBLICO + REGRA_TAMANHO;
 }
 
-// ===== Lógica da Sofia (cálculo de trilha) =====
-const PERGUNTAS_SOFIA = [
-  {
-    id: 1,
-    opcoes: {
-      a: {
-        pontos: { pp: 3 },
-        motivo: "Você já tem um assunto que as pessoas te procuram — isso é matéria-prima de produto.",
-      },
-      b: {
-        pontos: { pp: 1, af: 1 },
-        motivo: "Você tem alguma bagagem, mas ainda sem forma. Aqui é melhor começar vendendo antes de criar.",
-      },
-      c: {
-        pontos: { af: 2, ugc: 2, dk: 2 },
-        motivo: "Você não precisa ter o que ensinar pra começar a faturar. Essa trilha não depende disso.",
-      },
-    },
-  },
-  {
-    id: 2,
-    opcoes: {
-      a: {
-        pontos: { pp: 3, ugc: 1, af: 1 },
-        motivo: "Você aparece sem travar, e rosto na tela encurta muito o caminho até a venda.",
-      },
-      b: {
-        pontos: { ugc: 3, af: 1, dk: 1 },
-        motivo: "Você grava sem mostrar o rosto — e existe um mercado inteiro que paga exatamente por isso.",
-      },
-      c: {
-        pontos: { dk: 4, af: 1 },
-        motivo: "Você não quer aparecer, então a trilha foi montada pra funcionar sem a sua imagem.",
-      },
-    },
-  },
-  {
-    id: 3,
-    opcoes: {
-      a: {
-        pontos: { af: 2, dk: 1 },
-        motivo: "Seu tempo é curto e picado, então a trilha precisa render em sessões de poucos minutos.",
-      },
-      b: {
-        pontos: { af: 2, ugc: 1, dk: 2, pp: 1 },
-        motivo: "Com até uma hora por dia dá pra manter constância sem virar segunda jornada.",
-      },
-      c: {
-        pontos: { pp: 2, dk: 2, ugc: 1 },
-        motivo: "Você consegue um bloco de tempo inteiro, e isso permite construir algo mais denso.",
-      },
-    },
-  },
-  {
-    id: 4,
-    opcoes: {
-      a: {
-        pontos: { pp: 3 },
-        motivo: "Você quer algo seu, com o seu nome — e não adianta te empurrar produto dos outros.",
-      },
-      b: {
-        pontos: { af: 3, ugc: 1 },
-        motivo: "Você prefere trabalhar com o que já está pronto, sem gastar meses criando.",
-      },
-      c: { pontos: { ugc: 3 }, motivo: "Você funciona melhor com prazo, entrega e cliente do outro lado." },
-    },
-  },
-  {
-    id: 5,
-    opcoes: {
-      a: {
-        pontos: { dk: 3, pp: 2 },
-        motivo: "Você aguenta construir sem retorno imediato, e é isso que essa trilha exige.",
-      },
-      b: {
-        pontos: { af: 1, ugc: 1, dk: 1 },
-        motivo: "Sua constância oscila, então a trilha foi ordenada pra você ver avanço mesmo nos dias ruins.",
-      },
-      c: {
-        pontos: { af: 2, ugc: 2 },
-        motivo: "Você precisa ver retorno logo no começo, e essa trilha coloca dinheiro perto do início.",
-      },
-    },
-  },
-  {
-    id: 6,
-    opcoes: {
-      a: {
-        pontos: { af: 3, pp: 2 },
-        motivo: "Você consegue conversar pra vender, e conversa é o atalho mais barato que existe.",
-      },
-      b: {
-        pontos: { ugc: 3 },
-        motivo: "Você prefere o tom profissional: proposta, prazo e orçamento no lugar de papo de venda.",
-      },
-      c: {
-        pontos: { dk: 3 },
-        motivo: "Você não quer negociar com ninguém, então a venda precisa acontecer sem você na conversa.",
-      },
-    },
-  },
-] as const;
-
-function calcularTrilhaSofia(respostas: Record<number, "a" | "b" | "c">) {
-  const total: Record<string, number> = { pp: 0, af: 0, ugc: 0, dk: 0 };
-  for (const p of PERGUNTAS_SOFIA) {
-    const escolha = respostas[p.id];
-    if (!escolha) continue;
-    const opcao = (p.opcoes as any)[escolha];
-    for (const [k, v] of Object.entries(opcao.pontos as Record<string, number>)) {
-      total[k] += v ?? 0;
-    }
-  }
-  const max = Math.max(...Object.values(total));
-  const vencedores = Object.keys(total).filter((k) => total[k] === max);
-  let trilha = vencedores[0];
-  if (vencedores.length > 1) {
-    const desempate: Record<string, string> = { a: "pp", b: "af", c: "ugc" };
-    const p4 = respostas[4];
-    const escolhida = p4 ? desempate[p4] : undefined;
-    trilha = escolhida && vencedores.includes(escolhida) ? escolhida : "af";
-  }
-  const motivos = PERGUNTAS_SOFIA.map((p) => {
-    const escolha = respostas[p.id];
-    if (!escolha) return null;
-    const opcao = (p.opcoes as any)[escolha];
-    const peso = (opcao.pontos as Record<string, number>)[trilha] ?? 0;
-    return peso > 0 ? { peso, motivo: opcao.motivo as string } : null;
-  })
-    .filter(Boolean)
-    .sort((a: any, b: any) => b.peso - a.peso)
-    .slice(0, 3)
-    .map((i: any) => i.motivo as string);
-  return { trilha, motivos };
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -3688,14 +3553,10 @@ Deno.serve(async (req) => {
     let sofiaJaCalculado = false;
     let sofiaStep: SofiaTurn | null = null;
     let sofiaStateMessage: { role: string; content: string } | null = null;
-    const sofiaResultNote = (r: Record<number, SofiaAnswer>, now: boolean) => {
+    let sofiaDirect: string | null = null;
+    const sofiaResultNote = (r: Record<number, SofiaAnswer>) => {
       const { trilha, motivos } = calcularTrilhaSofia(r);
-      return (
-        `RESULTADO_CALCULADO: trilha=${trilha}, motivos=${JSON.stringify(motivos)}. Use exatamente esses dados pra montar a revelação pra aluna. Não recalcule, não invente outro motivo.` +
-        (now
-          ? " A sexta resposta já está registrada. Faça a revelação AGORA, nesta mesma mensagem, seguindo a ETAPA 3 inteira, e termine com a pergunta de confirmação. Não diga que vai calcular nem que mostra o resultado depois."
-          : "")
-      );
+      return `RESULTADO_CALCULADO: trilha=${trilha}, motivos=${JSON.stringify(motivos)}. A revelação já foi mostrada à aluna pelo sistema, com esses dados. Não refaça nenhuma das 6 perguntas, não recalcule e não invente outro motivo. Responda ao que ela disse agora, seguindo a ETAPA 3 (tirar dúvida sobre as trilhas ou confirmar).`;
     };
     // === SOFIA: calcula trilha a partir das tags [[Qn:x]] salvas no histórico ===
     if (agent_id === "sofia") {
@@ -3703,7 +3564,7 @@ Deno.serve(async (req) => {
       sofiaRespostas = parseSofiaAnswers(rawAll);
       sofiaJaCalculado = /\[\[\s*TRILHA_CONFIRMADA\s*:/i.test(rawAll);
       if (sofiaAnswersComplete(sofiaRespostas) && !sofiaJaCalculado) {
-        sofiaNote = sofiaResultNote(sofiaRespostas, false);
+        sofiaNote = sofiaResultNote(sofiaRespostas);
         messages.push({ role: "system", content: sofiaNote });
       }
       // Enquanto faltam respostas, o sistema diz ao modelo qual pergunta está em aberto
@@ -3713,6 +3574,9 @@ Deno.serve(async (req) => {
         sofiaStateMessage = { role: "system", content: sofiaStep.note };
         messages.push(sofiaStateMessage);
       }
+      // Sexta resposta em letra, ou seis respostas sem revelação: quem responde é o sistema.
+      if (!sofiaJaCalculado) sofiaDirect = sofiaDirectReply(sofiaRespostas, message, sofiaRevealed(historyArray));
+      if (sofiaDirect) sofiaStep = null;
     }
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
@@ -3841,7 +3705,12 @@ Deno.serve(async (req) => {
     let first: IteratorResult<string> | null = null;
     let fallbackReason: string | null = null;
 
-    if (useAnthropic) {
+    if (sofiaDirect) {
+      const text = sofiaDirect;
+      meta = { provider: "lovable", model: "sistema" };
+      gen = (async function* () { yield text; })();
+      first = await gen.next();
+    } else if (useAnthropic) {
       const attempts = callPlan.map((config) => ({ config, meta: { provider: "anthropic", model: config.model } as AiMeta }));
       const started = await startTextAttempt(
         attempts,
@@ -3907,7 +3776,7 @@ Deno.serve(async (req) => {
           // SOFIA: quando só falta uma resposta, a resposta do modelo serve para registrar a letra.
           // Se com ela as seis ficam completas, a revelação da trilha sai nesta mesma resposta.
           const sofiaLastAnswer =
-            agent_id === "sofia" && !sofiaNote && !sofiaJaCalculado && Object.keys(sofiaRespostas).length === 5;
+            agent_id === "sofia" && !sofiaDirect && !sofiaNote && !sofiaJaCalculado && Object.keys(sofiaRespostas).length === 5;
           if (sofiaLastAnswer) {
             let buf = "";
             while (!cur.done) {
@@ -3919,33 +3788,11 @@ Deno.serve(async (req) => {
             if (sofiaAnswersComplete(merged) && meta.stop_reason !== "refusal") {
               logUsage(meta, { sofia_step: "registro", ...(fallbackReason ? { fallback_reason: fallbackReason } : {}) });
               fallbackReason = null;
-              sofiaNote = sofiaResultNote(merged, true);
-              // a nota de "pergunta em aberto" não vale mais: as seis estão respondidas
-              if (sofiaStateMessage) messages.splice(messages.indexOf(sofiaStateMessage), 1);
+              // a revelação é escrita pelo sistema, na mesma mensagem, sem depender do modelo
               sofiaStep = null;
-              messages.push({ role: "system", content: sofiaNote });
               keepPrefix = sofiaAnswerTags(buf) + "\n\n";
               fullResponse = keepPrefix;
-              let started = false;
-              if (useAnthropic) {
-                const m2: AiMeta = { provider: "anthropic", model: AI_MODEL };
-                try {
-                  for await (const t of anthropicText(m2)) {
-                    started = true;
-                    emit(t);
-                  }
-                  if (!started) throw new Error(m2.stop_reason === "refusal" ? "refusal" : "resposta vazia");
-                  meta = m2;
-                } catch (e) {
-                  if (started) throw e;
-                  fallbackReason = describeAiError(e);
-                  console.error("Anthropic falhou na revelação da Sofia, usando a reserva:", fallbackReason);
-                }
-              }
-              if (!started) {
-                meta = { provider: "lovable", model: GATEWAY_MODEL };
-                for await (const t of gatewayText(meta)) emit(t);
-              }
+              emit(sofiaReveal(merged));
             } else {
               emit(buf);
             }
@@ -3975,6 +3822,8 @@ Deno.serve(async (req) => {
 
         // SOFIA: no texto salvo fica só o marcador da pergunta que estava em aberto
         if (sofiaStep && fullResponse) fullResponse = fixSofiaTags(fullResponse, sofiaStep.question, sofiaStep.letter);
+        // SOFIA: com as seis respostas já registradas, o modelo não registra nem troca resposta
+        if (agent_id === "sofia" && sofiaNote && !sofiaDirect && fullResponse) fullResponse = stripSofiaAnswerTags(fullResponse);
 
         // SOFIA: grava a trilha confirmada no projeto
         if (agent_id === "sofia" && project_id && fullResponse) {

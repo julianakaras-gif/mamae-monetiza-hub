@@ -2,12 +2,13 @@
 
 export type SofiaAnswer = "a" | "b" | "c";
 
-// Lê as respostas registradas nos marcadores [[Q1:a]] ... [[Q6:c]].
+// Lê as respostas registradas nos marcadores [[Q1:a]] ... [[Q6:c]]. Vale o primeiro registro de
+// cada pergunta: um marcador repetido mais adiante não troca uma resposta já dada.
 export function parseSofiaAnswers(text: string): Record<number, SofiaAnswer> {
   const out: Record<number, SofiaAnswer> = {};
   const re = /\[\[\s*Q([1-6])\s*:\s*([abc])\s*\]\]/gi;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null) out[Number(m[1])] = m[2].toLowerCase() as SofiaAnswer;
+  while ((m = re.exec(text)) !== null) out[Number(m[1])] ??= m[2].toLowerCase() as SofiaAnswer;
   return out;
 }
 
@@ -137,4 +138,10 @@ export function fixSofiaTags(text: string, question: number, letter: SofiaAnswer
   const chosen = letter ?? parseSofiaAnswers(text)[question] ?? null;
   const body = text.replace(/[ \t]*\[\[\s*Q[1-6]\s*:\s*[abc]\s*\]\][ \t]*/gi, "").replace(/\n{3,}/g, "\n\n").trimEnd();
   return chosen ? `${body}\n\n[[Q${question}:${chosen}]]` : body;
+}
+
+// Tira todos os marcadores de resposta de um texto: depois das seis respostas registradas,
+// nada que o modelo escreva pode registrar ou trocar uma resposta.
+export function stripSofiaAnswerTags(text: string): string {
+  return text.replace(/[ \t]*\[\[\s*Q[1-6]\s*:\s*[abc]\s*\]\][ \t]*/gi, "").replace(/\n{3,}/g, "\n\n").trimEnd();
 }
