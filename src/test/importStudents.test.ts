@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { decideAccess, endOfDayBrasilia, isPaidSubscriber, normalizeEmail } from "../../supabase/functions/import-students/logic";
+import {
+  canResend,
+  decideAccess,
+  endOfDayBrasilia,
+  isPaidSubscriber,
+  normalizeEmail,
+  shouldSendWelcome,
+} from "../../supabase/functions/import-students/logic";
 import { parseStudentsCsv } from "@/lib/parseStudentsCsv";
 
 const until = endOfDayBrasilia("2027-03-10")!;
@@ -48,5 +55,33 @@ describe("student CSV", () => {
   });
   it("requires the header", () => {
     expect(parseStudentsCsv("Ana,ana@email.com,anual,2027-05-01").headerError).toContain("Cabeçalho inválido");
+  });
+});
+
+describe("reenvio das boas-vindas da migração", () => {
+  const base = { sendEmail: true, alreadySent: true, resend: false, totalStudents: 1 };
+
+  it("quem já recebeu não recebe de novo por padrão", () => {
+    expect(shouldSendWelcome(base)).toBe(false);
+  });
+
+  it("quem ainda não recebeu recebe quando o envio está marcado", () => {
+    expect(shouldSendWelcome({ ...base, alreadySent: false })).toBe(true);
+    expect(shouldSendWelcome({ ...base, alreadySent: false, totalStudents: 461 })).toBe(true);
+  });
+
+  it("sem o envio marcado ninguém recebe, mesmo com reenvio", () => {
+    expect(shouldSendWelcome({ ...base, sendEmail: false, resend: true })).toBe(false);
+  });
+
+  it("reenvio vale para listas de até 5 linhas", () => {
+    expect(shouldSendWelcome({ ...base, resend: true, totalStudents: 5 })).toBe(true);
+    expect(canResend(5)).toBe(true);
+  });
+
+  it("reenvio é recusado com 6 linhas ou mais", () => {
+    expect(canResend(6)).toBe(false);
+    expect(shouldSendWelcome({ ...base, resend: true, totalStudents: 6 })).toBe(false);
+    expect(shouldSendWelcome({ ...base, resend: true, totalStudents: 461 })).toBe(false);
   });
 });

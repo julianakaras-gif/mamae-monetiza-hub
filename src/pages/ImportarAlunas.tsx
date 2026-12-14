@@ -6,6 +6,7 @@ import { useAdmin } from "@/hooks/useAdmin";
 import { supabase } from "@/integrations/supabase/client";
 import { parseStudentsCsv, type StudentCsvRow } from "@/lib/parseStudentsCsv";
 
+import { canResend, MAX_RESEND_STUDENTS } from "../../supabase/functions/import-students/logic";
 const BATCH_SIZE = 100;
 // Com envio de e-mail os lotes são menores, para cada chamada terminar a tempo.
 const EMAIL_BATCH_SIZE = 20;
@@ -33,6 +34,7 @@ const ImportarAlunas = () => {
   const navigate = useNavigate();
   const [csv, setCsv] = useState("");
   const [sendEmail, setSendEmail] = useState(false);
+  const [resend, setResend] = useState(false);
   const [rows, setRows] = useState<StudentCsvRow[] | null>(null);
   const [headerError, setHeaderError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
@@ -74,6 +76,11 @@ const ImportarAlunas = () => {
 
   const handleImport = async () => {
     if (validRows.length === 0 || importing) return;
+    const resendNow = sendEmail && resend;
+    if (resendNow && !canResend(validRows.length)) {
+      window.alert(`Reenviar para quem já recebeu só funciona com até ${MAX_RESEND_STUDENTS} linhas na lista. Esta lista tem ${validRows.length}.`);
+      return;
+    }
     if (sendEmail && !window.confirm(`Isto vai enviar e-mail real para as alunas da lista (${validRows.length}). Continuar?`)) return;
 
     setImporting(true);
@@ -86,6 +93,7 @@ const ImportarAlunas = () => {
         body: {
           students: batch.map(({ nome, email, tipo, acesso_ate }) => ({ nome, email, tipo, acesso_ate })),
           send_email: sendEmail,
+          resend: resendNow,
         },
       });
       if (error || !Array.isArray(data?.results)) {
@@ -163,8 +171,32 @@ const ImportarAlunas = () => {
           </label>
           {sendEmail && (
             <p role="alert" className="text-sm font-semibold text-destructive">
-              Atenção: vai enviar e-mail real para todas as alunas da lista. Quem já recebeu o e-mail de boas-vindas não recebe de novo.
+              Atenção: vai enviar e-mail real para todas as alunas da lista.{" "}
+              {resend
+                ? "Quem já recebeu o e-mail de boas-vindas vai receber de novo."
+                : "Quem já recebeu o e-mail de boas-vindas não recebe de novo."}
             </p>
+          )}
+          {sendEmail && (
+            <div>
+              <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={resend}
+                  onChange={(e) => setResend(e.target.checked)}
+                  className="w-4 h-4 accent-[hsl(var(--primary))]"
+                />
+                Reenviar mesmo para quem já recebeu
+              </label>
+              <p className="text-xs text-muted-foreground mt-1">
+                Só para contas de teste: funciona com no máximo {MAX_RESEND_STUDENTS} linhas na lista.
+              </p>
+              {resend && rows !== null && !canResend(validRows.length) && (
+                <p role="alert" className="text-sm font-semibold text-destructive mt-1">
+                  Esta lista tem {validRows.length} linhas válidas. Reduza para até {MAX_RESEND_STUDENTS} ou desmarque o reenvio.
+                </p>
+              )}
+            </div>
           )}
 
           <div className="flex flex-wrap gap-3">

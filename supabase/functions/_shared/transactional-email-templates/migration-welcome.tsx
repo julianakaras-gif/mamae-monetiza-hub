@@ -33,7 +33,7 @@ const MigrationWelcomeEmail = ({ name, plan, link: createLink, accessUntil }: Pr
           </Text>
           <Text style={text}>
             A OpenAI desligou os GPTs personalizados do ChatGPT em 11/12, e os robôs do Método ganharam uma casa nova: o
-            desperta., um app que eu criei para eles. Hoje ele abriu, e sua conta já está criada.
+            desperta., um programa guiado com especialistas de IA que eu criei para eles. Hoje ele abriu, e sua conta já está criada.
           </Text>
           <Text style={text}>
             Clique no botão abaixo para criar sua senha. Depois é só entrar em <SiteLink /> com este mesmo e-mail.
@@ -53,7 +53,7 @@ const MigrationWelcomeEmail = ({ name, plan, link: createLink, accessUntil }: Pr
               <Text style={text}>
                 Seu plano era de 1 ano, e eu vou respeitar isso: o acesso ao desperta. vai até completar 1 ano da sua
                 compra. Para quem comprou há mais tempo e já estava perto do fim do ano, garanti pelo menos 30 dias,
-                até 13/01/2027, para você conhecer o app com calma.
+                até 13/01/2027, para você conhecer o programa com calma.
               </Text>
               {until ? <Text style={strong}>Seu acesso vai até {until}.</Text> : null}
               <Text style={text}>O limite é de 1.500 mensagens por mês.</Text>
@@ -67,7 +67,7 @@ const MigrationWelcomeEmail = ({ name, plan, link: createLink, accessUntil }: Pr
               <Text style={strong}>Sobre o seu acesso, com toda a sinceridade:</Text>
               <Text style={text}>
                 Você comprou o Método com acesso vitalício, e o Método foi construído em cima dos GPTs do ChatGPT. Com
-                o desligamento feito pela OpenAI, o Método como ele era deixa de existir. O app tem um custo que eu
+                o desligamento feito pela OpenAI, o Método como ele era deixa de existir. O programa tem um custo que eu
                 pago a cada mensagem enviada, então eu não consigo manter acesso ilimitado para sempre.
               </Text>
               <Text style={text}>

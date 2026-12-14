@@ -1,7 +1,15 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
-import { decideAccess, endOfDayBrasilia, normalizeEmail, type ExistingProfile } from "./logic.ts";
+import {
+  canResend,
+  decideAccess,
+  endOfDayBrasilia,
+  MAX_RESEND_STUDENTS,
+  normalizeEmail,
+  shouldSendWelcome,
+  type ExistingProfile,
+} from "./logic.ts";
 import { sendTemplateEmail } from "../_shared/transactional-email-templates/send-email.ts";
 
 const SITE_URL = "https://sejadesperta.lovable.app";
@@ -10,6 +18,7 @@ const MAX_STUDENTS = 100;
 const BodySchema = z.object({
   students: z.array(z.unknown()).min(1).max(MAX_STUDENTS),
   send_email: z.boolean().optional().default(false),
+  resend: z.boolean().optional().default(false),
 });
 
 // Teste do e-mail de migração: vai só para a administradora logada.
@@ -100,7 +109,11 @@ Deno.serve(async (req) => {
     if (!parsed.success) {
       return json({ error: `Envie de 1 a ${MAX_STUDENTS} alunas por chamada`, fields: parsed.error.flatten().fieldErrors }, 400);
     }
-    const { students, send_email: sendEmail } = parsed.data;
+    const { students, send_email: sendEmail, resend } = parsed.data;
+    // Reenviar para quem já recebeu só vale em listas pequenas (contas de teste), nunca em massa.
+    if (resend && !canResend(students.length)) {
+      return json({ error: `Reenviar para quem já recebeu só é permitido com até ${MAX_RESEND_STUDENTS} alunas na lista` }, 400);
+    }
 
 
     const processStudent = async (raw: unknown): Promise<Row> => {
@@ -176,7 +189,7 @@ Deno.serve(async (req) => {
         row.resultado = decision.resultado;
 
         // Quem já recebeu o e-mail de boas-vindas não recebe de novo: repetir a mesma lista só completa quem faltou.
-        if (sendEmail && !existing?.migration_email_sent_at) {
+        if (shouldSendWelcome({ sendEmail, alreadySent: !!existing?.migration_email_sent_at, resend, totalStudents: students.length })) {
           try {
             await sendMigrationEmail(email, existing?.name || nome, tipo, decision.access_until);
             row.email_enviado = true;

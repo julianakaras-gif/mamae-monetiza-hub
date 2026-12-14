@@ -46,3 +46,22 @@ export function decideAccess(
   const best = !isNaN(current) && current > wanted ? new Date(current).toISOString() : acessoAteIso;
   return { resultado: "atualizada", access_until: best };
 }
+
+// Reenvio das boas-vindas para quem já recebeu: só para testes, em listas pequenas, para nunca disparar em massa.
+export const MAX_RESEND_STUDENTS = 5;
+
+export function canResend(totalStudents: number): boolean {
+  return totalStudents >= 1 && totalStudents <= MAX_RESEND_STUDENTS;
+}
+
+// Decide se esta aluna recebe o e-mail de boas-vindas nesta importação.
+export function shouldSendWelcome(opts: {
+  sendEmail: boolean;
+  alreadySent: boolean;
+  resend: boolean;
+  totalStudents: number;
+}): boolean {
+  if (!opts.sendEmail) return false;
+  if (!opts.alreadySent) return true;
+  return opts.resend && canResend(opts.totalStudents);
+}
