@@ -75,3 +75,7 @@
 # Haiku para todas e produtos mais completos (12/12)
 - [x] AI_WRITER_MODE atualizado pela Juliana no formulário (pedido: "off"); AI_MODEL_WRITER e AI_WRITER_AGENTS mantidos.
 - [x] Prompts da Lira e da Noa com recorte, estrutura, material da autora, escrita completa, temas técnicos, checagem final.
+
+# Atualização automática do app (14/12)
+- [x] Página sempre da internet primeiro, ativação imediata, checagem ao abrir e ao voltar a ficar visível, aviso "Nova versão disponível." quando há mensagem em andamento, resgate de quem está com a versão antiga presa.
+- [ ] Publicar: aguarda a Juliana pedir.

@@ -1,3 +1,4 @@
+import { useBusy } from "@/lib/appUpdate";
 import { useEffect, useRef, useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -71,6 +72,7 @@ const EbookDownload = ({ sessionId, conversationKey, disabled }: { sessionId: st
   }
 
   const building = state.step === "building";
+  useBusy("ebook", building);
 
   return (
     <div className="mb-3">

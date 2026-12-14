@@ -46,3 +46,8 @@
 - Temporary passwords are generated only on the server with strongPassword in supabase/functions/_shared/passwords.ts; the browser never generates one.
 
 - Choose writer response models only through writerCallPlan in _shared/ai-messages.ts; chat uses AI_MODEL_WRITER, AI_WRITER_AGENTS and AI_WRITER_MODE, with Sonnet → AI_MODEL → existing gateway fallback only before the first text. Summaries and build-ebook stay on AI_MODEL to keep the writer test out of PDF assembly.
+
+# App updates
+- Register the worker only via initAppUpdates (src/lib/appUpdate.ts) and keep HTML out of the precache (NetworkFirst), so a publication reaches returning browsers.
+- Screens with unsent text or a pending answer call useBusy, so a new version shows the notice instead of reloading.
+- Keep public/sw-legacy-upgrade.js: it reopens pages held by the old worker once.

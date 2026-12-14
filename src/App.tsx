@@ -24,6 +24,7 @@ import ImportarAlunas from "@/pages/ImportarAlunas";
 import EnviarAviso from "@/pages/EnviarAviso";
 import NotFound from "@/pages/NotFound";
 import { InstallBanner } from "@/components/InstallBanner";
+import { UpdateNotice } from "@/components/UpdateNotice";
 import { isReadOnlyPath } from "@/lib/access";
 
 const queryClient = new QueryClient();
@@ -70,6 +71,7 @@ const App = () => (
       <Toaster />
       <Sonner />
       <InstallBanner />
+      <UpdateNotice />
       <BrowserRouter>
         <AuthProvider>
           <ProjectProvider>

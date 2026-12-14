@@ -3,25 +3,9 @@ import { HelmetProvider } from "react-helmet-async";
 import App from "./App.tsx";
 import "./index.css";
 import "driver.js/dist/driver.css";
+import { initAppUpdates } from "@/lib/appUpdate";
 
-// Unregister service workers in preview/iframe contexts
-const isInIframe = (() => {
-  try {
-    return window.self !== window.top;
-  } catch {
-    return true;
-  }
-})();
-
-const isPreviewHost =
-  window.location.hostname.includes("id-preview--") ||
-  window.location.hostname.includes("lovableproject.com");
-
-if (isPreviewHost || isInIframe) {
-  navigator.serviceWorker?.getRegistrations().then((registrations) => {
-    registrations.forEach((r) => r.unregister());
-  });
-}
+initAppUpdates();
 
 createRoot(document.getElementById("root")!).render(
   <HelmetProvider>

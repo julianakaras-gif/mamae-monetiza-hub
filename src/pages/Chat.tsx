@@ -16,6 +16,7 @@ import { messageUsageKey, useMessageUsage } from "@/hooks/useMessageUsage";
 import { usageWarning } from "@/lib/messageUsage";
 import { stripInternalMarkers, toPlainText } from "@/lib/messageText";
 import EbookDownload from "@/components/EbookDownload";
+import { useBusy } from "@/lib/appUpdate";
 import { accessEndedMessage } from "@/lib/access";
 import { countLiraReplies, MIN_LIRA_REPLIES } from "../../supabase/functions/_shared/ebook";
 
@@ -57,6 +58,8 @@ const Chat = () => {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [isCompleting, setIsCompleting] = useState(false);
   const [initializing, setInitializing] = useState(true);
+  // A new version never reloads the page over a draft or a pending answer.
+  useBusy("chat", isStreaming || isCompleting || input.trim() !== "");
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
