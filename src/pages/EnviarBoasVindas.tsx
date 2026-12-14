@@ -45,7 +45,7 @@ const EnviarBoasVindas = () => {
   const { data, isLoading, isError } = useQuery({
     queryKey: KEY,
     queryFn: () => call({ action: "status" }),
-    enabled: isAdmin,
+    enabled: isAdmin === true,
     // Enquanto envia, a tela se atualiza sozinha; o envio não depende dela.
     refetchInterval: (query) => (query.state.data?.run.status === "running" ? 5000 : false),
   });
