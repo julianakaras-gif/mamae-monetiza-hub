@@ -107,12 +107,12 @@ const Projetos = () => {
           onChange={(e) => setNewName(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleCreate()}
           placeholder="Nome do novo projeto..."
-          className="flex-1 rounded-xl border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+          className="flex-1 min-w-0 rounded-xl border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
         />
         <button
           onClick={handleCreate}
           disabled={!newName.trim() || creating}
-          className="px-4 py-2.5 rounded-xl bg-sage-dark text-primary-foreground text-sm font-semibold flex items-center gap-2 disabled:opacity-50"
+          className="px-4 py-2.5 rounded-xl bg-sage-dark text-primary-foreground text-sm font-semibold flex shrink-0 items-center gap-2 whitespace-nowrap disabled:opacity-50"
         >
           <Plus size={16} />
           Novo Projeto
@@ -126,7 +126,7 @@ const Projetos = () => {
           <p className="text-muted-foreground text-sm">{readOnly ? "Nenhum projeto por aqui." : "Nenhum projeto ainda. Crie o primeiro acima!"}</p>
         </div>
       ) : (
-        <div className="grid md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {projects.map((p) => {
             const trilhaInfo = p.trilha ? TRILHA_LABELS[p.trilha] : null;
             const isActive = p.id === activeProjectId;
@@ -135,7 +135,7 @@ const Projetos = () => {
             return (
               <div
                 key={p.id}
-                className={`bg-card rounded-2xl border transition-shadow hover:shadow-md ${
+                className={`min-w-0 bg-card rounded-2xl border transition-shadow hover:shadow-md ${
                   isActive ? "border-primary ring-1 ring-primary" : "border-border"
                 }`}
               >

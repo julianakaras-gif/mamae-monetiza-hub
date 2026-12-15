@@ -249,7 +249,7 @@ const Trilha = () => {
                 {node.divisoria && (
                   <div className="flex items-center gap-3 my-5">
                     <div className="h-px flex-1 bg-border" />
-                    <span className="text-xs text-muted-foreground whitespace-nowrap">
+                    <span className="max-w-[75%] text-center text-xs text-muted-foreground md:max-w-none md:whitespace-nowrap">
                       {node.divisoria}
                     </span>
                     <div className="h-px flex-1 bg-border" />

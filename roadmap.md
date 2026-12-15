@@ -94,3 +94,7 @@
 # Acompanhamento de acessos no Painel Admin (14/12)
 - [x] Colunas Senha criada e Último acesso, contadores, filtros rápidos, ordenação e CSV da lista filtrada. Não publicado.
 - [ ] Publicar (aguarda a Juliana): a data de "Senha criada" só começa a ser registrada depois da publicação.
+
+# Margens do iPhone em todas as telas (15/12)
+- [x] Faixa fixa no topo, tour dentro da área útil, 5 itens na barra de baixo, Projetos e Trilha sem rolar de lado. Conferido em 390x844 e 375x667 com margens simuladas.
+- [ ] Publicar (aguarda a Juliana) e conferir no iPhone de verdade, com o app instalado.

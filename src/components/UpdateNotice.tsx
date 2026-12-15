@@ -7,8 +7,8 @@ export function UpdateNotice() {
   return (
     <div
       role="status"
-      className="fixed top-3 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-3 rounded-full px-4 py-2 shadow-lg text-[13px] max-w-[92vw]"
-      style={{ backgroundColor: "hsl(var(--primary))", color: "hsl(var(--background))" }}
+      className="fixed left-1/2 -translate-x-1/2 z-[60] flex items-center gap-3 rounded-full px-4 py-2 shadow-lg text-[13px] max-w-[92vw]"
+      style={{ top: "calc(var(--safe-top) + 0.75rem)", backgroundColor: "hsl(var(--primary))", color: "hsl(var(--background))" }}
     >
       <span className="whitespace-nowrap">Nova versão disponível.</span>
       <button

@@ -13,7 +13,7 @@ const AppLayout = () => {
       <div className="hidden md:block">
         <AppSidebar />
       </div>
-      <main className={`flex-1 min-w-0 overflow-auto ${isChat ? "" : "pb-16 md:pb-0"}`}>
+      <main className={`flex-1 min-w-0 overflow-auto ${isChat ? "" : "pb-[calc(4rem+var(--safe-bottom))] md:pb-0"}`}>
         {readOnly && !isChat && (
           <div role="status" className="m-4 md:mx-8 md:mt-8 mb-0 rounded-xl border border-border bg-muted px-4 py-3 text-sm text-foreground">
             {accessEndedMessage(profile?.access_until)}

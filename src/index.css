@@ -73,6 +73,21 @@
     /* viewport-fit=cover: com o iPhone deitado, o conteúdo não entra atrás do recorte da tela */
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
+    /* toda tela começa abaixo da barra de status do iPhone */
+    padding-top: var(--safe-top);
+  }
+
+  /* Faixa fixa do tamanho da barra de status: o conteúdo rola por baixo dela, não por baixo do relógio. */
+  body::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--safe-top);
+    background-color: hsl(var(--background));
+    z-index: 45;
+    pointer-events: none;
   }
 
   p, span, li, td, th, label, input, textarea, select, button {
@@ -175,4 +190,22 @@
 
 .driver-active-element {
   border-radius: 12px !important;
+}
+
+/* Margens seguras do iPhone (viewport-fit=cover). Use sempre estas variáveis, nunca env() direto. */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* O body já desconta a barra de status; uma tela "inteira" não pode somar essa altura e criar rolagem. */
+.min-h-screen {
+  min-height: calc(100vh - var(--safe-top));
+}
+
+/* Tour: o balão nunca passa da largura nem da altura útil da tela. */
+.driver-popover {
+  max-width: calc(100vw - 24px) !important;
+  max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 24px);
+  overflow-y: auto;
 }

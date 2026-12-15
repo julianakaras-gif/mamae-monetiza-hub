@@ -44,8 +44,8 @@ export function InstallBanner() {
 
   return (
     <div
-      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg"
-      style={{ backgroundColor: "hsl(var(--primary))", color: "hsl(var(--background))", maxWidth: "420px", width: "90%" }}
+      className="fixed left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-5 py-3 rounded-xl shadow-lg"
+      style={{ bottom: "calc(var(--safe-bottom) + 1rem)", backgroundColor: "hsl(var(--primary))", color: "hsl(var(--background))", maxWidth: "420px", width: "90%" }}
     >
       <span style={{ fontSize: "24px" }}>📲</span>
       <div className="flex-1">

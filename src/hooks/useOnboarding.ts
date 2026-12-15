@@ -3,6 +3,7 @@ import "driver.js/dist/driver.css";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
 import { useCallback } from "react";
+import { keepPopoverInSafeArea, visibleElement } from "@/lib/safeArea";
 
 interface FirstAgent {
   id: string;
@@ -23,6 +24,7 @@ export function useOnboarding() {
       nextBtnText: "Próximo →",
       prevBtnText: "← Voltar",
       doneBtnText: "Começar! 🌿",
+      onHighlighted: () => requestAnimationFrame(keepPopoverInSafeArea),
       onDestroyed: async () => {
         await marcarConcluido();
         navigate(`/chat/${firstAgent.id}`);
@@ -48,7 +50,8 @@ export function useOnboarding() {
           },
         },
         {
-          element: "#sidebar-projetos",
+          // no celular a barra lateral fica escondida: aponta para "Projetos" na barra de baixo
+          element: () => visibleElement("#sidebar-projetos", "#nav-projetos"),
           popover: {
             title: "📁 Seus projetos",
             description:

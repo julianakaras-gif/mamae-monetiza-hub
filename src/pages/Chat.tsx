@@ -401,11 +401,10 @@ const Chat = () => {
 
   return (
     <>
-      <div className="flex flex-col h-[100dvh] md:h-[calc(100vh)] bg-background">
+      <div className="flex flex-col h-[calc(100dvh-var(--safe-top))] md:h-[calc(100vh-var(--safe-top))] bg-background">
         {/* Header */}
         <div
-          className="relative z-20 flex items-center gap-1 md:gap-3 px-1.5 md:px-4 pb-1.5 md:pb-3 border-b bg-card shrink-0"
-          style={{ paddingTop: "max(0.375rem, env(safe-area-inset-top))" }}
+          className="relative z-20 flex items-center gap-1 md:gap-3 px-1.5 md:px-4 pt-1.5 pb-1.5 md:pb-3 border-b bg-card shrink-0"
         >
           <button
             type="button"
@@ -564,7 +563,7 @@ const Chat = () => {
         <div
           data-chat-composer
           className="border-t bg-card px-3 md:px-4 py-2.5 md:py-3 shrink-0"
-          style={{ paddingBottom: "max(0.625rem, env(safe-area-inset-bottom))" }}
+          style={{ paddingBottom: "max(0.625rem, var(--safe-bottom))" }}
         >
           {canComplete && (
             <button

@@ -156,7 +156,7 @@ const Configuracoes = () => {
   const inputStyle = "w-full rounded-xl border px-3 py-2.5 bg-card focus:outline-none focus:ring-2 focus:ring-ring";
 
   return (
-    <div className="p-6 md:p-10 max-w-2xl mx-auto animate-fade-in" style={{ backgroundColor: "hsl(var(--background))", minHeight: "100vh" }}>
+    <div className="min-h-screen p-6 md:p-10 max-w-2xl mx-auto animate-fade-in" style={{ backgroundColor: "hsl(var(--background))" }}>
       <h1 className="font-display" style={{ fontSize: 32, color: "hsl(var(--primary))" }}>Configurações</h1>
       <p className="mb-8" style={{ fontSize: 15, color: "hsl(var(--muted-foreground))" }}>
         Gerencie sua conta, seus dados e seu plano.

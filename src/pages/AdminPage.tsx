@@ -191,14 +191,14 @@ const AdminPage = () => {
     <div className="min-h-screen" style={{ backgroundColor: "hsl(var(--background))" }}>
       {/* Header */}
       <div style={{ backgroundColor: "hsl(var(--primary))" }} className="px-6 py-5 md:px-10">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <div>
             <h1 className="font-display text-primary-foreground" style={{ fontSize: 28 }}>Painel Admin - desperta</h1>
             <p style={{ fontSize: 14, color: "hsl(var(--primary-foreground) / 0.8)" }}>
               {alunas.length} aluna{alunas.length !== 1 ? "s" : ""} cadastrada{alunas.length !== 1 ? "s" : ""}
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <button
               onClick={() => navigate("/admin/aviso")}
               className="flex items-center gap-2 px-4 py-2 rounded-lg text-primary-foreground font-medium text-sm transition-opacity hover:opacity-90"
