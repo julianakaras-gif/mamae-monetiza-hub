@@ -1,5 +1,9 @@
 # Rebranding desperta.
 
+# Filtros por plano no Painel Admin (16/12)
+- [x] Filtros de plano combinados com acesso e busca; contagens por plano e Acesso até na tabela, cartões e CSV.
+- [x] 155 testes passaram; CSV conferido com plano + acesso + busca, data de fim e filtros preservados ao recarregar. Conferido no computador e celular, sem alterar contas nem publicar.
+
 # Apresentação pública e preços (13/12)
 - [x] Posicionamento de programa guiado na /conheca e login, com metadados atualizados.
 - [x] Benefícios, planos de fundadora e links Kiwify, sem mudar planos internos.

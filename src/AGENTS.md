@@ -3,6 +3,7 @@
 
 # Admin access tracking
 - Labels, counters, filters and the CSV of the Painel Admin access view live in src/lib/adminAccess.ts as pure functions, so the table, the counters and the export never disagree and Vitest covers them.
+- Plan, access and text filters share filterStudents and URL parameters; planOptions counts the full loaded student list and includes unknown plans, so changing one filter preserves the others and future plans remain selectable.
 - Last access and password-login come only from the admin-only database function admin_student_access (auth data is not readable from the browser); the password date is written by mark_password_set from the reset-password screen.
 
 # iPhone safe area

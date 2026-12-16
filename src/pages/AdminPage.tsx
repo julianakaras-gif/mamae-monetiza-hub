@@ -9,12 +9,15 @@ import EditAlunaModal from "@/components/EditAlunaModal";
 import { deliverFile } from "@/lib/download";
 import {
   ACCESS_FILTERS,
+  ALL_PLANS,
   accessCounters,
+  accessUntilLabel,
   buildStudentsCsv,
   compareLastAccess,
   dateBrasilia,
   lastAccessLabel,
-  matchesAccessFilter,
+  filterStudents,
+  planOptions,
   parseAccessFilter,
   passwordLabel,
   type AccessStudent,
@@ -61,7 +64,6 @@ const AdminPage = () => {
   const [alunas, setAlunas] = useState<Aluna[]>([]);
   const [sessions30d, setSessions30d] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("created_at");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [selectedAluna, setSelectedAluna] = useState<Aluna | null>(null);
@@ -70,6 +72,17 @@ const AdminPage = () => {
   const [accessError, setAccessError] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const accessFilter = parseAccessFilter(searchParams.get("filtro"));
+  const planFilter = searchParams.get("plano") || ALL_PLANS;
+  const search = searchParams.get("busca") || "";
+
+  function setListParam(key: string, value: string, defaultValue = "") {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (value === defaultValue) next.delete(key);
+      else next.set(key, value);
+      return next;
+    }, { replace: true });
+  }
 
   function setAccessFilter(id: string) {
     setSearchParams((prev) => {
@@ -131,16 +144,7 @@ const AdminPage = () => {
   }
 
   const filtered = useMemo(() => {
-    let list = alunas.filter((a) => matchesAccessFilter(toAccess(a), accessFilter));
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      list = list.filter(
-        (a) =>
-          (a.name || "").toLowerCase().includes(q) ||
-          (a.email || "").toLowerCase().includes(q) ||
-          (a.niche || "").toLowerCase().includes(q)
-      );
-    }
+    let list = filterStudents(alunas.map((a) => ({ ...a, ...toAccess(a) })), accessFilter, planFilter, search);
     list = [...list].sort((a, b) => {
       let cmp = 0;
       if (sortKey === "name") cmp = (a.name || "").localeCompare(b.name || "");
@@ -154,9 +158,10 @@ const AdminPage = () => {
       return sortDir === "asc" ? cmp : -cmp;
     });
     return list;
-  }, [alunas, search, sortKey, sortDir, accessFilter]);
+  }, [alunas, search, sortKey, sortDir, accessFilter, planFilter]);
 
   const counters = useMemo(() => accessCounters(alunas.map(toAccess)), [alunas]);
+  const plans = useMemo(() => planOptions(alunas), [alunas]);
 
   function downloadCsv() {
     const csv = buildStudentsCsv(filtered.map(toAccess));
@@ -294,7 +299,8 @@ const AdminPage = () => {
           <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "hsl(var(--muted-foreground))" }} />
           <input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => setListParam("busca", e.target.value)}
+            aria-label="Buscar por nome, e-mail ou nicho"
             placeholder="Buscar por nome, e-mail ou nicho..."
             className="w-full pl-10 pr-4 py-3 rounded-xl bg-card focus:outline-none focus:ring-2 focus:ring-ring"
             style={{ fontSize: 15, border: "1px solid hsl(var(--border))" }}
@@ -335,6 +341,30 @@ const AdminPage = () => {
           </button>
         </div>
 
+        <div role="group" aria-label="Filtrar por plano" className="flex flex-wrap items-center gap-2 mb-5">
+          <span className="text-sm font-medium text-primary">Plano:</span>
+          {plans.map((p) => {
+            const on = planFilter === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setListParam("plano", p.id, ALL_PLANS)}
+                className="px-4 py-2 rounded-full text-sm font-medium transition-colors"
+                style={{
+                  border: "1px solid hsl(var(--border))",
+                  backgroundColor: on ? "hsl(var(--primary))" : "hsl(var(--card))",
+                  color: on ? "hsl(var(--primary-foreground))" : "hsl(var(--primary))",
+                }}
+              >
+                {p.label} ({loading ? "-" : p.count})
+              </button>
+            );
+          })}
+          <span className="text-xs text-muted-foreground">Contagens totais por plano</span>
+        </div>
+
         {loading ? (
           <div className="flex justify-center py-20">
             <div className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: "hsl(var(--muted-foreground))", borderTopColor: "transparent" }} />
@@ -352,6 +382,7 @@ const AdminPage = () => {
                       { label: "Instagram", key: null },
                       { label: "Nicho", key: null },
                       { label: "Plano", key: null },
+                      { label: "Acesso até", key: null },
                       { label: "Senha criada", key: null },
                       { label: "Último acesso", key: "last_access" as SortKey },
                       { label: "Projetos", key: null },
@@ -411,6 +442,7 @@ const AdminPage = () => {
                             {a.subscription_plan || "Sem plano"}
                           </span>
                         </td>
+                        <td className="px-4 py-3 whitespace-nowrap" style={{ color: "hsl(var(--foreground))" }}>{accessUntilLabel(a.access_until)}</td>
                         <td className="px-4 py-3 whitespace-nowrap" style={{ color: "hsl(var(--foreground))" }}>{passwordLabel(a)}</td>
                         <td className="px-4 py-3 whitespace-nowrap" style={{ color: "hsl(var(--foreground))" }}>{lastAccessLabel(a.last_access_at)}</td>
                         <td className="px-4 py-3 text-center">{a.projects.length}</td>
@@ -429,7 +461,7 @@ const AdminPage = () => {
                     );
                   })}
                   {filtered.length === 0 && (
-                    <tr><td colSpan={10} className="text-center py-10" style={{ color: "hsl(var(--muted-foreground))" }}>Nenhuma aluna encontrada.</td></tr>
+                    <tr><td colSpan={11} className="text-center py-10" style={{ color: "hsl(var(--muted-foreground))" }}>Nenhuma aluna encontrada.</td></tr>
                   )}
                 </tbody>
               </table>
@@ -471,6 +503,7 @@ const AdminPage = () => {
                     </div>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1" style={{ fontSize: 12, color: "hsl(var(--muted-foreground))" }}>
                       <span>Senha criada: {passwordLabel(a)}</span>
+                      <span>Acesso até: {accessUntilLabel(a.access_until)}</span>
                       <span>Último acesso: {lastAccessLabel(a.last_access_at)}</span>
                     </div>
                   </div>
@@ -511,6 +544,7 @@ const AdminPage = () => {
                 <Info label="Nicho" value={selectedAluna.niche} />
                 <Info label="Público-alvo" value={selectedAluna.target_audience} />
                 <Info label="Plano" value={selectedAluna.subscription_plan || "Sem plano"} />
+                <Info label="Acesso até" value={accessUntilLabel(selectedAluna.access_until)} />
                 <Info label="Cadastro" value={new Date(selectedAluna.created_at).toLocaleDateString("pt-BR")} />
                 <Info label="Senha criada" value={passwordLabel(selectedAluna)} />
                 <Info label="Último acesso" value={lastAccessLabel(selectedAluna.last_access_at)} />

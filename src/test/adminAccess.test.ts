@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   accessCounters,
+  accessUntilLabel,
+  filterStudents,
+  planOptions,
   buildStudentsCsv,
   compareLastAccess,
   enteredToday,
@@ -87,7 +90,44 @@ describe("Acompanhamento de acessos no Painel Admin", () => {
     expect(csv.startsWith("\uFEFF")).toBe(true);
     expect(lines[0]).toBe('"Nome";"E-mail";"Plano";"Acesso até";"Senha criada";"Último acesso";"Projetos";"Progresso"');
     expect(lines[1]).toBe('"Ana ""Aninha""; Silva";"ana@example.com";"anual";"13/01/2027";"14/12/2026";"14/12/2026 12:01";"2";"25%"');
-    expect(lines[2]).toBe('"\'=SOMA(A1)";"b@example.com";"Sem plano";"";"Não";"Nunca";"0";"0%"');
+    expect(lines[2]).toBe('"\'=SOMA(A1)";"b@example.com";"Sem plano";"Sem data";"Não";"Nunca";"0";"0%"');
     expect(lines).toHaveLength(3);
+  });
+
+  it("combina plano, acesso e busca por nome, e-mail ou nicho", () => {
+    const list = [
+      { ...s({ name: "Ana Vitalícia", subscription_plan: "vitalicia" }), niche: "Artes" },
+      s({ name: "Ana Anual" }),
+      s({ name: "Ana Entrou", subscription_plan: "vitalicia", last_access_at: now.toISOString() }),
+      s({ name: "Bia", email: "bia@example.com", subscription_plan: "vitalicia" }),
+    ];
+    expect(filterStudents(list, "nao-entraram", "vitalicia", " ANA ").map((x) => x.name)).toEqual(["Ana Vitalícia"]);
+    expect(filterStudents(list, "todas", "todos", "artes").map((x) => x.name)).toEqual(["Ana Vitalícia"]);
+    expect(filterStudents(list, "sem-projeto", "vitalicia", "ana@example.com").map((x) => x.name)).toEqual(["Ana Entrou"]);
+    expect(filterStudents(list, "comecaram", "vitalicia", "")).toEqual([]);
+  });
+
+  it("conta planos conhecidos, planos adicionais e contas sem plano", () => {
+    const list = [s({}), s({}), s({ subscription_plan: "semestral" }), s({ subscription_plan: null })];
+    expect(planOptions(list)).toEqual([
+      { id: "todos", label: "Todos", count: 4 },
+      { id: "vitalicia", label: "Vitalícia", count: 0 },
+      { id: "anual", label: "Anual", count: 2 },
+      { id: "mensal", label: "Mensal", count: 0 },
+      { id: "cortesia", label: "Cortesia", count: 0 },
+      { id: "semestral", label: "semestral", count: 1 },
+      { id: "sem-plano", label: "Sem plano", count: 1 },
+    ]);
+    expect(filterStudents(list, "todas", "sem-plano", "")).toEqual([list[3]]);
+  });
+
+  it("exporta só a combinação filtrada e formata a data de fim em Brasília", () => {
+    const list = [s({ subscription_plan: "vitalicia", access_until: "2027-01-16T02:59:59Z" }), s({})];
+    const csv = buildStudentsCsv(filterStudents(list, "nao-entraram", "vitalicia", "Ana"));
+    expect(csv).toContain('"vitalicia";"15/01/2027"');
+    expect(csv).not.toContain('"anual"');
+    expect(csv.trim().split("\r\n")).toHaveLength(2);
+    expect(accessUntilLabel(null)).toBe("Sem data");
+    expect(accessUntilLabel("2027-01-16T02:59:59Z")).toBe("15/01/2027");
   });
 });

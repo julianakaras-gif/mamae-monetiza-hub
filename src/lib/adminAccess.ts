@@ -29,6 +29,39 @@ export function parseAccessFilter(value: string | null | undefined): AccessFilte
   return ACCESS_FILTERS.some((f) => f.id === value) ? (value as AccessFilter) : "todas";
 }
 
+export const ALL_PLANS = "todos";
+const KNOWN_PLANS = ["vitalicia", "anual", "mensal", "cortesia"];
+
+export function planLabel(plan: string | null): string {
+  const labels: Record<string, string> = { vitalicia: "Vitalícia", anual: "Anual", mensal: "Mensal", cortesia: "Cortesia" };
+  return plan ? labels[plan] || plan : "Sem plano";
+}
+
+// Contagens totais por plano, independentes dos filtros de acesso e busca.
+export function planOptions(list: Pick<AccessStudent, "subscription_plan">[]) {
+  const plans = new Set<string | null>(KNOWN_PLANS);
+  list.forEach((s) => plans.add(s.subscription_plan || null));
+  return [
+    { id: ALL_PLANS, label: "Todos", count: list.length },
+    ...Array.from(plans).map((plan) => ({
+      id: plan ?? "sem-plano",
+      label: planLabel(plan),
+      count: list.filter((s) => (s.subscription_plan || null) === plan).length,
+    })),
+  ];
+}
+
+export function filterStudents<T extends AccessStudent & { niche?: string | null }>(
+  list: T[], access: AccessFilter, plan: string, search: string,
+): T[] {
+  const q = search.trim().toLowerCase();
+  return list.filter((s) =>
+    matchesAccessFilter(s, access) &&
+    (plan === ALL_PLANS || (s.subscription_plan || "sem-plano") === plan) &&
+    (!q || [s.name, s.email, s.niche].some((value) => (value || "").toLowerCase().includes(q))),
+  );
+}
+
 function parts(iso: string | null | undefined, withTime: boolean): Record<string, string> | null {
   if (!iso) return null;
   const date = new Date(iso);
@@ -49,6 +82,10 @@ function parts(iso: string | null | undefined, withTime: boolean): Record<string
 export function dateBrasilia(iso: string | null | undefined): string {
   const p = parts(iso, false);
   return p ? `${p.day}/${p.month}/${p.year}` : "";
+}
+
+export function accessUntilLabel(iso: string | null | undefined): string {
+  return dateBrasilia(iso) || "Sem data";
 }
 
 // "14/12/2026 12:01" no horário de Brasília.
@@ -112,7 +149,7 @@ export function buildStudentsCsv(list: AccessStudent[]): string {
       s.name ?? "",
       s.email ?? "",
       s.subscription_plan || "Sem plano",
-      dateBrasilia(s.access_until),
+      accessUntilLabel(s.access_until),
       passwordLabel(s),
       lastAccessLabel(s.last_access_at),
       String(s.projectCount),
