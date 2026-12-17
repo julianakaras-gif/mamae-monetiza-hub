@@ -3,6 +3,7 @@ import Anthropic from "npm:@anthropic-ai/sdk";
 import { describeAiError, pickProvider } from "../_shared/ai-messages.ts";
 import { hasActiveAccess } from "../_shared/access.ts";
 import { canSkipAgent, canUseAgent, isFreeAgent, isTrailAgent } from "../_shared/trilhas.ts";
+import { sofiaNovaAtiva } from "../_shared/sofia-diag.ts";
 import { fetchProjectProgress } from "../_shared/progress-db.ts";
 
 const corsHeaders = {
@@ -61,6 +62,7 @@ Deno.serve(async (req) => {
 
     const { agent_id, session_id, project_id, action } = await req.json();
     const isAdmin = profile?.is_admin === true;
+    const nova = sofiaNovaAtiva(Deno.env.get("SOFIA_NOVA"), isAdmin);
     const jsonResponse = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     const NOT_UNLOCKED = "Esta etapa ainda não está liberada na sua trilha.";
@@ -83,7 +85,7 @@ Deno.serve(async (req) => {
       }
       const progress = await fetchProjectProgress(supabaseUrl, supabaseServiceKey, userId, project_id);
       if (!progress.found) return jsonResponse({ error: "Projeto não encontrado ou acesso negado" }, 403);
-      if (!canSkipAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows, isAdmin })) {
+      if (!canSkipAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows, isAdmin, nova })) {
         return jsonResponse({ error: NOT_UNLOCKED }, 403);
       }
       const svc = {
@@ -161,7 +163,7 @@ Deno.serve(async (req) => {
       const progress = project_id
         ? await fetchProjectProgress(supabaseUrl, supabaseServiceKey, userId, project_id)
         : { found: false, trilhaId: null, rows: [] };
-      if (!progress.found || !canUseAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows })) {
+      if (!progress.found || !canUseAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows, nova })) {
         return jsonResponse({ error: NOT_UNLOCKED }, 403);
       }
     }

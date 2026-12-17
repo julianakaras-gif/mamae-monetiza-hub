@@ -406,6 +406,68 @@ export type Database = {
         }
         Relationships: []
       }
+      sofia_diagnostics: {
+        Row: {
+          confirmed_at: string | null
+          created_at: string
+          project_id: string | null
+          segunda: string | null
+          session_id: string
+          state: NonNullable<Json>
+          summary: string | null
+          trilha: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          confirmed_at?: string | null
+          created_at?: string
+          project_id?: string | null
+          segunda?: string | null
+          session_id: string
+          state?: NonNullable<Json>
+          summary?: string | null
+          trilha?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          confirmed_at?: string | null
+          created_at?: string
+          project_id?: string | null
+          segunda?: string | null
+          session_id?: string
+          state?: NonNullable<Json>
+          summary?: string | null
+          trilha?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sofia_diagnostics_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sofia_diagnostics_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: true
+            referencedRelation: "agent_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sofia_diagnostics_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_favorites: {
         Row: {
           agent_id: string

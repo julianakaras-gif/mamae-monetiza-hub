@@ -164,3 +164,13 @@ export const TRILHAS: Record<TrilhaId, TrilhaDef> = {
     ],
   },
 };
+
+// Com a Sofia nova, a Clara sai do início de Produto Próprio: o diagnóstico da Sofia já fecha o
+// primeiro produto e a Aya passa a ser a primeira etapa. A conversa da Clara de quem já fez segue salva.
+export const TRILHAS_SOFIA_NOVA: Record<TrilhaId, TrilhaDef> = {
+  ...TRILHAS,
+  pp: {
+    ...TRILHAS.pp,
+    passos: TRILHAS.pp.passos.filter((p) => p.agentId !== "clara").map((p, i) => ({ ...p, ordem: i + 1 })),
+  },
+};

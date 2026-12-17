@@ -3,6 +3,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { AGENT_WELCOMES } from "../_shared/agent-welcomes.ts";
 import { accessState } from "../_shared/access.ts";
 import { trilhasFor } from "../_shared/trilhas.ts";
+import { SOFIA_ABERTURA, sofiaNovaAtiva } from "../_shared/sofia-diag.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -30,7 +31,12 @@ Deno.serve(async (req) => {
     if (error) return json({ error: "Não foi possível carregar a trilha" }, 500);
 
     if (accessState(profile) === "none") return json({ error: "Acesso não liberado" }, 403);
-    return json({ trilhas: trilhasFor((projects ?? []).map((p) => p.trilha), profile?.is_admin === true), welcomes: AGENT_WELCOMES });
+    // Sofia nova: abertura nova e Produto Próprio começando na Aya, para quem já está nela.
+    const nova = sofiaNovaAtiva(Deno.env.get("SOFIA_NOVA"), profile?.is_admin === true);
+    return json({
+      trilhas: trilhasFor((projects ?? []).map((p) => p.trilha), profile?.is_admin === true, nova),
+      welcomes: nova ? { ...AGENT_WELCOMES, sofia: SOFIA_ABERTURA } : AGENT_WELCOMES,
+    });
   } catch (e) {
     console.error("get-trilhas error:", e);
     return json({ error: "Não foi possível carregar a trilha" }, 500);

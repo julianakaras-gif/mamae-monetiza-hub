@@ -6,6 +6,9 @@ import { canUseAgent, isFreeAgent } from "../_shared/trilhas.ts";
 import { fetchProjectProgress } from "../_shared/progress-db.ts";
 import { ensureSofiaQuestion, fixSofiaTags, parseSofiaAnswers, sofiaAnswersComplete, sofiaAnswerTags, sofiaTurn, stripSofiaAnswerTags, TagStreamFilter, type SofiaAnswer, type SofiaTurn } from "../_shared/sofia.ts";
 import { calcularTrilhaSofia, sofiaConfirmReply, sofiaDirectReply, sofiaReveal, sofiaRevealed } from "../_shared/sofia-trilha.ts";
+import { MARCA_ABERTURA, planejar, resumoSalvo, sofiaNovaAtiva, type EstadoSofia, type Plano, type Saida } from "../_shared/sofia-diag.ts";
+import { SOFIA_TRILHAS } from "../_shared/sofia-score.ts";
+import { SOFIA_NOVA_PROMPT } from "./sofia-nova-prompt.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -3282,6 +3285,8 @@ REGRA DE TAMANHO DAS RESPOSTAS (OBRIGATÓRIA):
 for (const key of Object.keys(SYSTEM_PROMPTS)) {
   SYSTEM_PROMPTS[key] += REGRA_EXEMPLOS + REGRA_PUBLICO + REGRA_TAMANHO;
 }
+// Sofia nova: sem a regra de exemplos, porque o texto das perguntas dela é fixo e vem do sistema.
+const SOFIA_NOVA_SYSTEM = SOFIA_NOVA_PROMPT + REGRA_PUBLICO + REGRA_TAMANHO;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -3364,7 +3369,9 @@ Deno.serve(async (req) => {
       });
     }
 
-    const systemPromptBase =
+    // Sofia nova (diagnóstico completo): SOFIA_NOVA = "on" para todas, "admin" (padrão) só para administradora.
+    const sofiaNova = sofiaNovaAtiva(Deno.env.get("SOFIA_NOVA"), profile?.is_admin === true);
+    let systemPromptBase =
       typeof agent_id === "string" && /^[a-z0-9_-]{1,32}$/.test(agent_id) && Object.hasOwn(SYSTEM_PROMPTS, agent_id)
         ? SYSTEM_PROMPTS[agent_id]
         : undefined;
@@ -3396,7 +3403,7 @@ Deno.serve(async (req) => {
       const progress = project_id
         ? await fetchProjectProgress(supabaseUrl, supabaseServiceKey, userId, project_id)
         : { found: false, trilhaId: null, rows: [] };
-      if (!progress.found || !canUseAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows })) {
+      if (!progress.found || !canUseAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows, nova: sofiaNova })) {
         return new Response(JSON.stringify({ error: "Esta etapa ainda não está liberada na sua trilha." }), {
           status: 403,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -3439,10 +3446,11 @@ Deno.serve(async (req) => {
 
     // Build context from previous agents — sempre server-side, escopado por projeto e usuário.
     let contextSection = "";
+    let projectTrilha: string | null = null;
     if (project_id) {
       // SECURITY: Scope project lookup to the authenticated caller to prevent IDOR
       const projRes = await fetch(
-        `${supabaseUrl}/rest/v1/projects?id=eq.${project_id}&user_id=eq.${userId}&select=name,niche,target_audience`,
+        `${supabaseUrl}/rest/v1/projects?id=eq.${project_id}&user_id=eq.${userId}&select=name,niche,target_audience,trilha`,
         { headers: { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}` } },
       );
       const projData = await projRes.json();
@@ -3453,6 +3461,7 @@ Deno.serve(async (req) => {
         });
       }
       const p = projData[0];
+      projectTrilha = p.trilha ?? null;
       contextSection += `\n\n---\nCONTEXTO DO PROJETO:\nNome: ${p.name}${p.niche ? `\nNicho: ${p.niche}` : ""}${p.target_audience ? `\nPúblico-alvo: ${p.target_audience}` : ""}\n---\n`;
 
       // Dados do negócio preenchidos em Configurações (só quando há algo preenchido).
@@ -3476,8 +3485,27 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Diagnóstico da Sofia: entra no contexto de todos os outros robôs
-    if (agent_id !== "sofia") {
+    // Diagnóstico da Sofia nova: o resumo salvo na confirmação entra no contexto de todas as especialistas.
+    let temResumoSofia = false;
+    if (agent_id !== "sofia" && project_id) {
+      try {
+        const rs = await fetch(
+          `${supabaseUrl}/rest/v1/sofia_diagnostics?project_id=eq.${project_id}&user_id=eq.${userId}&confirmed_at=not.is.null&select=summary&order=confirmed_at.desc&limit=1`,
+          { headers: { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}` } },
+        );
+        const rows = await rs.json();
+        const resumo = Array.isArray(rows) ? String(rows[0]?.summary ?? "").slice(0, MAX_SUMMARY_LENGTH) : "";
+        if (resumo) {
+          temResumoSofia = true;
+          contextSection += `\n\n---\nDIAGNÓSTICO DA SOFIA (resumo do que a aluna contou e do caminho que ela confirmou):\n${resumo}\n\nUse isso em tudo o que fizer. Não pergunte de novo o que já está respondido aqui. O primeiro produto ou serviço já foi definido com a Sofia: parta dele. Pode dizer que a Sofia te passou isso.\n---\n`;
+        }
+      } catch (_e) {
+        // sem resumo, segue com a conversa antiga da Sofia, se houver
+      }
+    }
+
+    // Diagnóstico da Sofia (conversas de antes do diagnóstico novo): entra no contexto de todos os outros robôs
+    if (agent_id !== "sofia" && !temResumoSofia) {
       try {
         const hdr = { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}` };
         let sofiaSessions: any[] = [];
@@ -3548,6 +3576,31 @@ Deno.serve(async (req) => {
 
     const messages = [{ role: "system", content: systemPrompt }, ...safeHistory, { role: "user", content: message }];
 
+    // === SOFIA NOVA: o sistema lê o estado salvo, decide o passo e, se precisar, pede um texto à IA ===
+    let diag: Plano | null = null;
+    let diagSaida: Saida | null = null;
+    if (agent_id === "sofia" && sofiaNova && project_id) {
+      const dRes = await fetch(`${supabaseUrl}/rest/v1/sofia_diagnostics?session_id=eq.${session_id}&select=state`, {
+        headers: { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}` },
+      });
+      const dRows = await dRes.json();
+      if (!dRes.ok || !Array.isArray(dRows)) throw new Error("Não foi possível ler o diagnóstico");
+      const salvo = dRows[0]?.state?.v === 2 ? (dRows[0].state as EstadoSofia) : null;
+      const temMensagemDaAluna = historyArray.some((m: any) => m?.role === "user");
+      // Entra no diagnóstico novo: conversa nova, conversa que já está nele, ou diagnóstico antigo
+      // que não terminou (projeto ainda sem trilha). Quem já tem trilha segue como estava.
+      if (salvo || !temMensagemDaAluna || !projectTrilha) {
+        const ehAbertura = (m: any) => m?.role === "assistant" && String(m.content ?? "").includes(MARCA_ABERTURA);
+        diag = planejar(salvo, message, { aberturaMostrada: historyArray.some(ehAbertura) });
+        // A IA só vê a conversa a partir da abertura nova (mensagens antigas ficam salvas, fora do pedido).
+        let inicio = -1;
+        safeHistory.forEach((m, i) => { if (ehAbertura(m)) inicio = i; });
+        if (inicio > 0) safeHistory.splice(0, inicio);
+        systemPromptBase = SOFIA_NOVA_SYSTEM;
+        messages.splice(0, messages.length, { role: "system", content: SOFIA_NOVA_SYSTEM + contextSection }, ...safeHistory, { role: "user", content: message });
+      }
+    }
+
     let sofiaNote: string | null = null;
     let sofiaRespostas: Record<number, SofiaAnswer> = {};
     let sofiaJaCalculado = false;
@@ -3558,8 +3611,15 @@ Deno.serve(async (req) => {
       const { trilha, motivos } = calcularTrilhaSofia(r);
       return `RESULTADO_CALCULADO: trilha=${trilha}, motivos=${JSON.stringify(motivos)}. A revelação já foi mostrada à aluna pelo sistema, com esses dados. Não refaça nenhuma das 6 perguntas, não recalcule e não invente outro motivo. Responda ao que ela disse agora, seguindo a ETAPA 3 (tirar dúvida sobre as trilhas ou confirmar).`;
     };
-    // === SOFIA: calcula trilha a partir das tags [[Qn:x]] salvas no histórico ===
-    if (agent_id === "sofia") {
+    if (diag?.tipo === "direto") {
+      sofiaDirect = diag.texto;
+      diagSaida = diag;
+    } else if (diag) {
+      sofiaNote = diag.nota;
+      messages.push({ role: "system", content: diag.nota });
+    }
+    // === SOFIA (diagnóstico antigo): calcula trilha a partir das tags [[Qn:x]] salvas no histórico ===
+    if (agent_id === "sofia" && !diag) {
       const rawAll = historyArray.map((m: any) => String(m.content || "")).join("\n");
       sofiaRespostas = parseSofiaAnswers(rawAll);
       sofiaJaCalculado = /\[\[\s*TRILHA_CONFIRMADA\s*:/i.test(rawAll);
@@ -3742,16 +3802,21 @@ Deno.serve(async (req) => {
       } catch (e) {
         const status = (e as { status?: number })?.status;
         console.error("Lovable AI error:", status, describeAiError(e));
-        if (status === 429) {
+        if (diag) {
+          // Sofia nova não depende da IA: sem texto dela, o sistema segue com a frase reserva.
+          gen = (async function* (): AsyncGenerator<string> {})();
+          first = await gen.next();
+        } else if (status === 429) {
           return new Response(JSON.stringify({ error: "Muitas requisições. Aguarde um momento e tente novamente." }), {
             status: 429,
             headers: { ...corsHeaders, "Content-Type": "application/json" },
           });
+        } else {
+          return new Response(JSON.stringify({ error: "Erro ao conectar com a IA" }), {
+            status: 500,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
         }
-        return new Response(JSON.stringify({ error: "Erro ao conectar com a IA" }), {
-          status: 500,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
       }
     }
 
@@ -3781,8 +3846,35 @@ Deno.serve(async (req) => {
           // SOFIA, durante as perguntas: a resposta do modelo é conferida antes de ir para a tela.
           // Se com ela as seis ficam completas, a revelação da trilha sai nesta mesma resposta;
           // senão, a mensagem tem de trazer a pergunta que o sistema espera.
-          const sofiaLastAnswer = agent_id === "sofia" && !sofiaDirect && !sofiaJaCalculado && !!sofiaStep;
-          if (sofiaLastAnswer) {
+          const sofiaLastAnswer = agent_id === "sofia" && !diag && !sofiaDirect && !sofiaJaCalculado && !!sofiaStep;
+          if (diag && diag.tipo === "modelo") {
+            // SOFIA NOVA: o texto da IA nunca vai direto para a tela. O sistema lê os marcadores,
+            // registra, e monta a mensagem com a pergunta fixa (ou o resultado).
+            let buf = "";
+            try {
+              while (!cur.done) {
+                buf += cur.value;
+                cur = await gen!.next();
+              }
+            } catch (e) {
+              console.error("sofia nova: IA falhou no meio:", describeAiError(e));
+              buf = "";
+            }
+            if (meta.provider === "anthropic" && meta.stop_reason === "refusal") {
+              logUsage(meta, { discarded: true });
+              fallbackReason = "refusal";
+              buf = "";
+              meta = { provider: "lovable", model: GATEWAY_MODEL };
+              try {
+                for await (const t of gatewayText(meta)) buf += t;
+              } catch (e) {
+                console.error("sofia nova: reserva falhou:", describeAiError(e));
+                buf = "";
+              }
+            }
+            diagSaida = diag.concluir(buf);
+            emit(diagSaida.texto);
+          } else if (sofiaLastAnswer) {
             let buf = "";
             while (!cur.done) {
               buf += cur.value;
@@ -3829,7 +3921,35 @@ Deno.serve(async (req) => {
         // SOFIA: no texto salvo fica só o marcador da pergunta que estava em aberto
         if (sofiaStep && fullResponse) fullResponse = fixSofiaTags(fullResponse, sofiaStep.question, sofiaStep.letter);
         // SOFIA: com as seis respostas já registradas, o modelo não registra nem troca resposta
-        if (agent_id === "sofia" && sofiaNote && !sofiaDirect && fullResponse) fullResponse = stripSofiaAnswerTags(fullResponse);
+        if (agent_id === "sofia" && !diag && sofiaNote && !sofiaDirect && fullResponse) fullResponse = stripSofiaAnswerTags(fullResponse);
+
+        // SOFIA NOVA: salva o estado do diagnóstico e, na confirmação, o resumo e a trilha do projeto.
+        if (diag && diagSaida && fullResponse) {
+          try {
+            const svc = { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}`, "Content-Type": "application/json" };
+            const st = diagSaida.estado;
+            const agora = new Date().toISOString();
+            const row: Record<string, unknown> = {
+              session_id, user_id: userId, project_id, state: st, trilha: st.trilha ?? null, segunda: st.segunda ?? null, updated_at: agora,
+            };
+            const confirmada = diagSaida.confirmar;
+            if (confirmada) Object.assign(row, { summary: resumoSalvo(st), confirmed_at: agora });
+            const up = await fetch(`${supabaseUrl}/rest/v1/sofia_diagnostics?on_conflict=session_id`, {
+              method: "POST",
+              headers: { ...svc, Prefer: "resolution=merge-duplicates,return=minimal" },
+              body: JSON.stringify(row),
+            });
+            if (!up.ok) console.error("sofia nova: estado não salvo:", up.status, await up.text());
+            if (confirmada && SOFIA_TRILHAS[confirmada].ativa) {
+              const pr = await fetch(`${supabaseUrl}/rest/v1/projects?id=eq.${project_id}&user_id=eq.${userId}`, {
+                method: "PATCH", headers: svc, body: JSON.stringify({ trilha: SOFIA_TRILHAS[confirmada].projeto }),
+              });
+              if (!pr.ok) console.error("sofia nova: trilha não gravada:", pr.status, await pr.text());
+            }
+          } catch (e) {
+            console.error("sofia nova: erro ao salvar:", e);
+          }
+        }
 
         // SOFIA: grava a trilha confirmada no projeto
         if (agent_id === "sofia" && project_id && fullResponse) {
