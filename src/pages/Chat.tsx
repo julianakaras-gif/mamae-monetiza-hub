@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useGoBack } from "@/lib/goBack";
 import { ArrowLeft, Send, Star, CheckCircle2, Copy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -44,16 +44,22 @@ const SERENA_AGENT = {
 const Chat = () => {
   const { agentId } = useParams<{ agentId: string }>();
   const navigate = useNavigate();
-  const { user, readOnly, profile, refreshProfile } = useAuth();
+  const { user, readOnly: accountReadOnly, profile, refreshProfile } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedSession = searchParams.get("session");
+  const [historical, setHistorical] = useState(false);
+  const readOnly = accountReadOnly || historical;
+  const [previousSofia, setPreviousSofia] = useState<{ id: string; started_at: string }[]>([]);
+  const [sofiaCurrent, setSofiaCurrent] = useState<string | null>(null);
   // Sem página anterior no app (link direto, recarga), a seta leva ao Início; nunca à Trilha,
   // que devolve para a Sofia quando o projeto ainda não tem trilha.
   const goBack = useGoBack(readOnly ? "/projetos" : "/home");
   const queryClient = useQueryClient();
   const usageNotice = usageWarning(useMessageUsage());
   const { favorites, toggleFavorite, refetch } = useAgentProgress();
-  const { activeProject, activeProjectId, projects, loading: projectsLoading, loadProjects } = useProject();
+  const { activeProject, activeProjectId, projects, loading: projectsLoading, loadProjects, setProject } = useProject();
 
-  const { welcomes, error: welcomeError, retry: retryWelcomes } = useTrilhas();
+  const { welcomes, error: welcomeError, retry: retryWelcomes, sofiaNova, resetProjects } = useTrilhas();
   const welcome = agentId ? welcomes[agentId] : undefined;
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -99,9 +105,22 @@ const Chat = () => {
 
   const canComplete = !readOnly && !isSerena && !isSofia && hasUserMessage && !!lastAssistant && !isStreaming;
 
+  const [resolvedSession, setResolvedSession] = useState<string | null>(null);
+  useEffect(() => {
+    if (!requestedSession || !user) { setResolvedSession(null); return; }
+    let cancelled = false;
+    supabase.from("agent_sessions").select("id,project_id").eq("id", requestedSession).eq("user_id", user.id).eq("agent_id", agentId).maybeSingle().then(({ data }) => {
+      if (cancelled) return;
+      if (data?.project_id) setProject(data.project_id);
+      if (!data) { toast.error("Conversa não encontrada."); setSearchParams({}, { replace: true }); }
+      else setResolvedSession(data.id);
+    });
+    return () => { cancelled = true; };
+  }, [requestedSession, user, agentId, setProject, setSearchParams]);
+
   // Guard: non-Serena chats require an active project
   useEffect(() => {
-    if (isSerena || projectsLoading) return;
+    if (isSerena || projectsLoading || (requestedSession && resolvedSession !== requestedSession)) return;
     if (!activeProjectId) {
       if (readOnly) {
         navigate("/projetos", { replace: true });
@@ -112,11 +131,11 @@ const Chat = () => {
         navigate("/home", { replace: true });
       }
     }
-  }, [isSerena, projectsLoading, activeProjectId, projects.length, navigate, readOnly]);
+  }, [isSerena, projectsLoading, activeProjectId, projects.length, navigate, readOnly, requestedSession, resolvedSession]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    messagesEndRef.current?.scrollIntoView({ behavior: isSofia ? "auto" : "smooth" });
+  }, [messages, isSofia]);
 
   useEffect(() => {
     if (textareaRef.current) {
@@ -130,10 +149,36 @@ const Chat = () => {
   const ready = isSerena || !!activeProjectId;
 
   useEffect(() => {
-    if (!user || !agentId || !agent || !ready || !welcome) return;
+    if (!user || !agentId || !agent || !ready || !welcome || (requestedSession && resolvedSession !== requestedSession)) return;
+    let cancelled = false;
 
     const init = async () => {
       setInitializing(true);
+      setHistorical(false);
+      setPreviousSofia([]);
+      setSofiaCurrent(null);
+
+      // Sofia nova abre pelo servidor: ele escolhe a conversa atual e mantém as antigas salvas.
+      if (isSofia && sofiaNova && sessionProjectId) {
+        const { data, error } = await supabase.functions.invoke("open-sofia", { body: { project_id: sessionProjectId, ...(requestedSession ? { session_id: requestedSession } : {}) } });
+        if (cancelled) return;
+        if (error) { toast.error("Não consegui abrir a Sofia. Tente novamente."); setInitializing(false); return; }
+        if (data?.nova) {
+          setHistorical(!!data.historico);
+          setPreviousSofia(data.anteriores ?? []);
+          setSofiaCurrent(data.current_session_id);
+          const loaded = (data.messages ?? []).map((m: any) => ({ id: m.id, role: m.role, content: m.role === "assistant" ? stripInternalMarkers(m.content) : m.content }));
+          if (data.retomada) loaded.push({ role: "assistant", content: data.retomada });
+          setMessages(loaded.length ? loaded : [{ role: "assistant", content: welcome }]);
+          setSessionId(data.session_id);
+          setInitializing(false);
+          return;
+        }
+      }
+      if (!isSofia && agentId === "clara" && !requestedSession && sessionProjectId && resetProjects.includes(sessionProjectId)) {
+        navigate("/chat/sofia", { replace: true });
+        return;
+      }
 
       let query = supabase
         .from("agent_sessions")
@@ -149,7 +194,9 @@ const Chat = () => {
         query = query.is("project_id", null);
       }
 
+      if (requestedSession) query = query.eq("id", requestedSession);
       const { data: existingSessions } = await query;
+      if (cancelled) return;
 
       let sid: string | null = null;
 
@@ -188,7 +235,7 @@ const Chat = () => {
         } else {
           setMessages([{ role: "assistant", content: welcome }]);
         }
-      } else if (readOnly) {
+      } else if (accountReadOnly) {
         // Acesso encerrado: não abre conversa nova, só mostra o que já existe.
         setMessages([{ role: "assistant", content: welcome }]);
       } else {
@@ -222,8 +269,9 @@ const Chat = () => {
       setInitializing(false);
     };
 
-    init();
-  }, [user, agentId, ready, sessionProjectId, readOnly, welcome]);
+    init().catch(() => { if (!cancelled) { toast.error("Não consegui abrir a conversa. Tente novamente."); setInitializing(false); } });
+    return () => { cancelled = true; };
+  }, [user, agentId, ready, sessionProjectId, accountReadOnly, welcome, sofiaNova, requestedSession, resolvedSession]);
 
   const sendMessage = useCallback(async () => {
     if (!input.trim() || !sessionId || isStreaming || !agent || readOnly) return;
@@ -286,6 +334,7 @@ const Chat = () => {
           if (!jsonStr) continue;
           try {
             const parsed = JSON.parse(jsonStr);
+            if (parsed.error) { toast.error(parsed.error); continue; }
             const text = parsed.text;
             if (text) {
               assistantSoFar += text;
@@ -313,19 +362,23 @@ const Chat = () => {
     }
 
     // Sofia: assim que a trilha for definida no projeto, segue para a trilha
-    if (isSofia && sessionProjectId) {
+    if (isSofia && sessionProjectId && !historical) {
       const { data: proj } = await supabase
         .from("projects")
         .select("trilha")
         .eq("id", sessionProjectId)
         .maybeSingle();
-      if ((proj as any)?.trilha) {
+      const newConfirmed = sofiaCurrent
+        ? await supabase.functions.invoke("open-sofia", { body: { project_id: sessionProjectId } })
+        : null;
+      if ((proj as any)?.trilha && (!sofiaCurrent || newConfirmed?.data?.confirmed)) {
         await loadProjects();
+        await queryClient.invalidateQueries({ queryKey: ["trilhas"] });
         toast.success("Sua trilha foi definida! 🎉");
         navigate("/trilha", { replace: true });
       }
     }
-  }, [input, sessionId, isStreaming, agentId, agent, sessionProjectId, isSofia, loadProjects, navigate, readOnly, refreshProfile]);
+  }, [input, sessionId, isStreaming, agentId, agent, sessionProjectId, isSofia, loadProjects, navigate, readOnly, refreshProfile, historical, sofiaCurrent]);
 
   const handleComplete = async () => {
     if (!sessionId || !user || !agent || readOnly) return;
@@ -473,7 +526,20 @@ const Chat = () => {
           )}
         </div>
 
-        {/* Messages */}
+        {isSofia && previousSofia.length > 0 && (
+        <div className="px-4 py-2 border-b border-border bg-card text-sm">
+          <label className="text-muted-foreground flex flex-wrap items-center gap-2">
+            Conversa da Sofia
+            <select aria-label="Conversa da Sofia" className="min-w-0 max-w-full bg-background border border-border rounded-lg p-2" value={requestedSession ?? sofiaCurrent ?? ""} onChange={(e) => setSearchParams(e.target.value === sofiaCurrent ? {} : { session: e.target.value })}>
+              <option value={sofiaCurrent ?? ""}>Diagnóstico atual</option>
+              {previousSofia.map((s) => <option key={s.id} value={s.id}>Conversa anterior: {new Date(s.started_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</option>)}
+            </select>
+          </label>
+          {historical && <p className="mt-2 text-muted-foreground">Esta conversa está salva no histórico. Para continuar, escolha “Diagnóstico atual”.</p>}
+        </div>
+      )}
+
+      {/* Messages */}
         <div data-chat-messages className="flex-1 min-h-0 overflow-y-auto px-3 md:px-4 py-4 space-y-4">
           {messages.map((msg, i) => (
             <div
@@ -581,7 +647,7 @@ const Chat = () => {
 
           {readOnly ? (
             <p role="status" data-testid="access-ended" className="py-2 text-sm text-foreground text-center">
-              {accessEndedMessage(profile?.access_until)}
+              {historical ? "Esta conversa está salva no histórico. Para continuar, escolha Diagnóstico atual acima." : accessEndedMessage(profile?.access_until)}
             </p>
           ) : (
           <>

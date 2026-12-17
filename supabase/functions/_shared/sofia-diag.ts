@@ -120,7 +120,7 @@ const DESCRICAO_TRILHA: Record<TrilhaSofia, string> = {
   canal_dark: "canal sem aparecer, com vídeos feitos por IA",
 };
 
-export type Fase = "abertura" | "perguntas" | "bloco3" | "resumo" | "resultado" | "confirmada";
+export type Fase = "abertura" | "perguntas" | "restricoes" | "bloco3" | "resumo" | "resultado" | "confirmada";
 export interface EstadoSofia {
   v: 2;
   fase: Fase;
@@ -172,6 +172,8 @@ export function lerLetra(mensagem: string, opcoes: number): string | null {
   const marked = t.match(new RegExp(`^(?:\\((${L})\\)|(${L})\\s*[).,:;–-])(?![a-zà-ú0-9])`));
   if (marked) return marked[1] || marked[2];
   // "a" e "e" no começo de frase são palavras ("a gente...", "e também..."), não letras.
+  const comA = t.match(/^a\s+(.+)/);
+  if (comA && !/^(?:gente|minha|sua|vida|rotina|semana)\b/.test(comA[1])) return "a";
   const semPalavra = LETRAS.slice(0, opcoes).replace(/[ae]/g, "");
   const spaced = semPalavra ? t.match(new RegExp(`^([${semPalavra}])\\s+\\S`)) : null;
   return spaced ? spaced[1] : null;
@@ -248,6 +250,20 @@ export function limparFala(saida: string): string {
     .trim();
 }
 
+
+/** Uma pergunta por mensagem: conserva a primeira pergunta da IA, descarta perguntas seguintes. */
+export function umaPergunta(texto: string): string {
+  const linhas = texto.split(/\n/);
+  let viu = false;
+  return linhas.map((linha) => {
+    if (!linha.includes("?")) return linha;
+    if (viu) return "";
+    viu = true;
+    const i = linha.indexOf("?");
+    return linha.slice(0, i + 1);
+  }).filter(Boolean).join("\n").trim();
+}
+
 const ELOGIO = /^(?:excelente|perfeit[oa]|adorei|amei|que legal|que lind[oa]|que incr[ií]vel|que maravilha|maravilh[oa]s?[oa]?|[oó]tim[oa]|incr[ií]vel|que bom|que [oó]timo|show|sensacional)\s*[!.,:]+\s*/i;
 
 /** A frase de reação: um parágrafo, sem elogio de abertura e sem pergunta (a pergunta é do sistema). */
@@ -255,9 +271,9 @@ export function reacao(saida: string): string {
   let t = limparFala(saida).split(/\n\s*\n/)[0].trim();
   while (ELOGIO.test(t)) t = t.replace(ELOGIO, "");
   const frases = t.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [];
-  t = frases.filter((f) => !f.trim().endsWith("?")).join("").trim();
+  t = frases.filter((f) => !f.trim().endsWith("?") && !/\b(?:caminho|trilha)\b/i.test(f)).join("").trim();
   if (t.length > 320) t = t.slice(0, 320).replace(/\s+\S*$/, "").replace(/[,;:]$/, "") + ".";
-  if (!t) return "Anotado.";
+  if (!t || temPalavraProibida(t) || /\b(?:minutos?|perguntas? faltam|falta pouco|em \d+ (?:dias|meses))\b/i.test(t)) return "Anotado.";
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
@@ -334,7 +350,7 @@ export function resumoSalvo(e: EstadoSofia): string {
     `Histórico no digital: ${junta(opcao("P10", r.P10), r["P10.1"])}`,
     `Não quer: ${junta(r.P11)}`,
     `Aprofundamento:\n${fundo.join("\n") || "- não informado"}`,
-  ].join("\n").slice(0, 3900);
+  ].join("\n");
 }
 
 // ===== O passo da conversa =====
@@ -350,6 +366,10 @@ const SO_REACAO = "escreva SÓ 1 frase curta reagindo ao conteúdo do que ela di
 
 function iniciarBloco3(e: EstadoSofia, lead: string, ativas: TrilhaSofia[]): Saida {
   const res = pontuarSofia(respostasParaPontuar(e), ativas);
+  if (!res.principal) {
+    e.fase = "restricoes";
+    return { estado: e, texto: `${lead}\n\nCom o que você não quer fazer, nenhum dos caminhos disponíveis ficou de pé. Qual restrição você toparia reconsiderar?` };
+  }
   e.trilha = res.principal;
   e.segunda = res.segunda;
   e.calculada = res.principal;
@@ -403,23 +423,11 @@ function planoPergunta(e: EstadoSofia, mensagem: string, ativas: TrilhaSofia[]):
         concluir: (saida) => seguir(e, reacao(saida), ativas),
       };
     }
-    const formato = p.tipo === "alt" ? "[[RESP:letra]]" : "[[RESP:letras separadas por vírgula]]";
     return {
       tipo: "modelo",
-      nota:
-        `${SIS} Pergunta em aberto: "${p.texto}" Alternativas: ${alternativas}. A mensagem dela não veio com a letra. ` +
-        `Se ela responde à pergunta, escolha ${p.tipo === "alt" ? "a alternativa mais próxima" : "as alternativas que ela citou"}, escreva 1 frase curta de reação ao conteúdo (sem elogio, sem pergunta) e termine com ${formato}. ` +
-        `Se não responde (dúvida, outro assunto) ou se ela diz que não sabe, responda em até 2 frases (se ela não sabe, dê 2 ou 3 exemplos do dia a dia que ajudem a escolher, sem pressionar) e termine com [[RESP:nenhuma]]. ` +
-        `Não escreva a pergunta nem as alternativas: o sistema acrescenta.`,
+      nota: `${SIS} Pergunta em aberto: "${p.texto}" Alternativas: ${alternativas}. A resposta não veio com letra válida. NUNCA registre uma alternativa por interpretação do texto: a aluna precisa escolher a letra. Responda em até 2 frases, ajudando a escolher (se ela não sabe, dê 2 ou 3 exemplos sem pressionar), e peça ${p.tipo === "multi" ? "as letras" : "a letra"}. Não escreva pergunta nem alternativas: o sistema acrescenta a pergunta fixa.`,
       concluir: (saida) => {
-        const bruto = lerMarcas(saida).RESP ?? "";
-        const letras = [...new Set(bruto.split(/[,\s]+/).filter((l) => l.length === 1 && LETRAS.slice(0, n).includes(l)))].sort();
-        const valor = p.tipo === "alt" ? (letras.length === 1 ? letras[0] : "") : letras.join(",");
-        if (valor) {
-          registrar(e, p.id, valor);
-          return seguir(e, reacao(saida), ativas);
-        }
-        const fala = limparFala(saida) || "Não consegui encaixar a sua resposta em uma das opções. Pode responder com a letra?";
+        const fala = reacao(saida) || "Pode responder com a letra da opção que mais combina com você.";
         return { estado: e, texto: `${fala}\n\n${perguntaTexto(p.id)}` };
       },
     };
@@ -460,7 +468,7 @@ function planoPergunta(e: EstadoSofia, mensagem: string, ativas: TrilhaSofia[]):
       if (podeExemplo && "PEDIR_EXEMPLO" in m) {
         e.ajuda[p.id] = true;
         e.parcial[p.id] = curto(mensagem, 700);
-        return { estado: e, texto: limparFala(saida) || "Me dá um exemplo concreto disso?" };
+        return { estado: e, texto: umaPergunta(limparFala(saida)) || "Me dá um exemplo concreto disso?" };
       }
       registrar(e, p.id, valor);
       if (p.id === "P8.1" && m.ASSUNTO) e.assuntoClaro = m.ASSUNTO.startsWith("s");
@@ -501,7 +509,7 @@ function planoBloco3(e: EstadoSofia, mensagem: string): Plano {
 
   const eraOferta = !!b.oferta;
   b.oferta = false;
-  b.qa.push({ q: curto(b.pergunta, 300), a: curto(mensagem, 700) });
+  if (!eraOferta) b.qa.push({ q: curto(b.pergunta, 300), a: curto(mensagem, 700) });
   const n = b.qa.length;
   const prof = PROFUNDIDADE[e.respostas.P12] ? e.respostas.P12 : "a";
   const forcado = n >= b.max;
@@ -527,8 +535,8 @@ function planoBloco3(e: EstadoSofia, mensagem: string): Plano {
     nota,
     concluir: (saida) => {
       const m = lerMarcas(saida);
-      const fala = limparFala(saida);
-      if (eraOferta && e.segunda && "TROCAR" in m) {
+      const fala = umaPergunta(limparFala(saida));
+      if (eraOferta && e.segunda && ("TROCAR" in m || lerSim(mensagem))) {
         const nova = e.segunda;
         e.segunda = trilha;
         e.trilha = nova;
@@ -551,10 +559,15 @@ function planoBloco3(e: EstadoSofia, mensagem: string): Plano {
         return paraResumo(saida);
       }
       // A IA falhou ou não perguntou nada: entra a próxima pergunta do banco.
-      const reserva = BANCO_BLOCO_3[trilha][(n - 1) % BANCO_BLOCO_3[trilha].length];
-      const perguntou = !!fala && fala.includes("?");
+      const chave = (t: string) => t.toLowerCase().replace(/[^a-zà-ú0-9]+/g, " ").trim();
+      const feitas = b.qa.map((x) => chave(x.q));
+      const reserva = BANCO_BLOCO_3[trilha].find((q) => !feitas.includes(chave(q)))
+        ?? ["Que desafio você superou que tem a ver com esse assunto?", "O que você estuda por curiosidade?", "O que é inegociável pra você nesse negócio?"]
+          .find((q) => !feitas.includes(chave(q)))
+        ?? "O que você quer que esse negócio represente na sua vida?";
+      const perguntou = !!fala && fala.includes("?") && !feitas.includes(chave(fala));
       b.pergunta = perguntou ? fala : reserva;
-      return { estado: e, texto: perguntou ? fala : [fala, `**${reserva}**`].filter(Boolean).join("\n\n") };
+      return { estado: e, texto: perguntou ? fala : [reacao(fala), `**${reserva}**`].filter(Boolean).join("\n\n") };
     },
   };
 }
@@ -583,6 +596,9 @@ function planoResumo(e: EstadoSofia, mensagem: string, ativas: TrilhaSofia[]): P
       const motivos = [campo(saida, "MOTIVO ?1"), campo(saida, "MOTIVO ?2"), campo(saida, "MOTIVO ?3")].filter(Boolean);
       for (const m of reserva) if (motivos.length < 3 && !motivos.includes(m)) motivos.push(m);
       const pede = campo(saida, "PEDE");
+      for (const id of ["P1", "P4", "P5", "P3", "P6"]) {
+        if (motivos.length < 3 && e.respostas[id]) motivos.push(`Na sua rotina, você contou: ${opcao(id, e.respostas[id]).toLowerCase()}. Isso foi levado em conta pra indicar esse caminho.`);
+      }
       e.resultado = {
         onde: campo(saida, "ONDE") || `Um negócio seu em ${t.nome}, do tamanho que a sua rotina permite.`,
         primeiro: campo(saida, "PRIMEIRO") || `O menor passo dentro de ${t.nome}: ${t.artigo} ${t.especialista} fecha isso com você na primeira conversa.`,
@@ -653,6 +669,18 @@ export function planejar(estadoSalvo: EstadoSofia | null | undefined, mensagem: 
     if (!perguntaAberta(e)) return { tipo: "direto", ...iniciarBloco3(e, "", ativas) };
     return planoPergunta(e, mensagem, ativas);
   }
+  if (e.fase === "restricoes") return {
+    tipo: "modelo",
+    nota: `${SIS} Nenhum caminho disponível restou por causa das restrições da P11. A aluna está reconsiderando uma restrição. Não mude respostas registradas. Se ela liberou claramente um caminho, escreva só 1 frase de reação e [[LIBERAR:código]]. Códigos disponíveis: ${lista(ativas)}. Caso contrário explique em até 2 frases e convide a reconsiderar, sem pressão.`,
+    concluir: (saida) => {
+      const libera = lerTrilhas(lerMarcas(saida).LIBERAR).filter((t) => ativas.includes(t));
+      if (libera.length) {
+        e.rejeita = (e.rejeita ?? []).filter((t) => !libera.includes(t));
+        return iniciarBloco3(e, reacao(saida), ativas);
+      }
+      return { estado: e, texto: limparFala(saida) || "Sem reconsiderar uma restrição, eu não tenho um caminho disponível pra indicar. Você pode pensar e voltar depois." };
+    },
+  };
   if (e.fase === "bloco3" && e.b3 && e.trilha) return planoBloco3(e, mensagem);
   if (e.fase === "resumo" && e.trilha) return planoResumo(e, mensagem, ativas);
   if (e.fase === "resultado" && e.trilha && e.resultado) return planoResultado(e, mensagem, ativas);

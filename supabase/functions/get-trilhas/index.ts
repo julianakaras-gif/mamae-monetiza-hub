@@ -2,7 +2,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { AGENT_WELCOMES } from "../_shared/agent-welcomes.ts";
 import { accessState } from "../_shared/access.ts";
-import { trilhasFor } from "../_shared/trilhas.ts";
+import { trilhasFor, isTrilhaId } from "../_shared/trilhas.ts";
+import { precisaSofiaNova, usaEtapasNovas } from "../_shared/sofia-lifecycle.ts";
+import { TRILHAS, TRILHAS_SOFIA_NOVA } from "../_shared/trilha-defs.ts";
 import { SOFIA_ABERTURA, sofiaNovaAtiva } from "../_shared/sofia-diag.ts";
 
 const json = (body: unknown, status = 200) =>
@@ -26,15 +28,30 @@ Deno.serve(async (req) => {
     const admin = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const [{ data: profile }, { data: projects, error }] = await Promise.all([
       admin.from("profiles").select("is_admin, subscription_status, subscription_plan, access_source, access_until").eq("id", userId).maybeSingle(),
-      admin.from("projects").select("trilha").eq("user_id", userId),
+      admin.from("projects").select("id,trilha").eq("user_id", userId),
     ]);
     if (error) return json({ error: "Não foi possível carregar a trilha" }, 500);
 
     if (accessState(profile) === "none") return json({ error: "Acesso não liberado" }, 403);
     // Sofia nova: abertura nova e Produto Próprio começando na Aya, para quem já está nela.
     const nova = sofiaNovaAtiva(Deno.env.get("SOFIA_NOVA"), profile?.is_admin === true);
+    const [progress, diag] = await Promise.all([
+      admin.from("user_progress").select("project_id,agent_id,completed,skipped").eq("user_id", userId),
+      admin.from("sofia_diagnostics").select("project_id,confirmed_at").eq("user_id", userId),
+    ]);
+    if (progress.error || diag.error) throw progress.error || diag.error;
+    const projectTrilhas: Record<string, unknown> = {};
+    const resetProjects: string[] = [];
+    for (const p of projects ?? []) {
+      const rows = (progress.data ?? []).filter((r) => r.project_id === p.id);
+      const d = (diag.data ?? []).filter((r) => r.project_id === p.id);
+      const novaEtapa = usaEtapasNovas(rows, d.some((r) => !!r.confirmed_at));
+      if (isTrilhaId(p.trilha)) projectTrilhas[p.id] = (novaEtapa ? TRILHAS_SOFIA_NOVA : TRILHAS)[p.trilha];
+      if (nova && !d.some((r) => !!r.confirmed_at) && precisaSofiaNova(p.trilha, rows, d.length > 0)) resetProjects.push(p.id);
+    }
     return json({
       trilhas: trilhasFor((projects ?? []).map((p) => p.trilha), profile?.is_admin === true, nova),
+      projectTrilhas, resetProjects, sofiaNova: nova,
       welcomes: nova ? { ...AGENT_WELCOMES, sofia: SOFIA_ABERTURA } : AGENT_WELCOMES,
     });
   } catch (e) {

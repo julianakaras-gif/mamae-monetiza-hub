@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ehNaoSei, ehRetorno, lerLetra, lerLetras, lerSim, limparFala, novoEstado, perguntaAberta, perguntaTexto, PERGUNTAS, planejar, reacao,
-  resumoSalvo, RETOMADA, SOFIA_ABERTURA, sofiaNovaAtiva, TRANSICAO_BLOCO_2, PERGUNTA_RESUMO, PERGUNTA_RESULTADO, type EstadoSofia, type Saida,
+  resumoSalvo, umaPergunta, RETOMADA, SOFIA_ABERTURA, sofiaNovaAtiva, TRANSICAO_BLOCO_2, PERGUNTA_RESUMO, PERGUNTA_RESULTADO, type EstadoSofia, type Saida,
 } from "../../supabase/functions/_shared/sofia-diag";
 import { ORDEM_TRILHAS } from "../../supabase/functions/_shared/sofia-score";
 import { canUseAgent, trilhaNodes, trilhasFor } from "../../supabase/functions/_shared/trilhas";
@@ -21,7 +21,7 @@ function ateBloco3(r: Record<string, string>, ia: Record<string, string> = {}) {
   let ultimo: Saida | null = null;
   for (let i = 0; i < 40; i++) {
     const p = perguntaAberta(e);
-    if (!p) break;
+    if (!p || r[p.id] == null) break;
     feitas.push(p.id);
     ultimo = passo(e, r[p.id], ia[p.id] ?? "Entendi. [[OK]]");
     e = ultimo.estado;
@@ -41,6 +41,7 @@ describe("Sofia nova: leitura das respostas", () => {
     expect(lerLetra(" c. ", 3)).toBe("c");
     expect(lerLetra("(a)", 3)).toBe("a");
     expect(lerLetra("b) De 3 a 7 horas", 3)).toBe("b");
+    expect(lerLetra("a menos de 3 horas", 3)).toBe("a");
     expect(lerLetra("Opção C", 3)).toBe("c");
     expect(lerLetra("d", 4)).toBe("d");
     expect(lerLetra("d", 3)).toBeNull();
@@ -78,6 +79,11 @@ describe("Sofia nova: leitura das respostas", () => {
     expect(reacao("Perfeito! Adorei! três horas já dá pra começar. E como vem esse tempo?\n\na) Picadinho [[OK]]")).toBe("Três horas já dá pra começar.");
     expect(reacao("")).toBe("Anotado.");
     expect(reacao("Excelente!")).toBe("Anotado.");
+  });
+
+  it("texto livre faz só uma pergunta por mensagem", () => {
+    expect(umaPergunta("Você explicou isso. Quem compra? O que ela precisa?")).toBe("Você explicou isso. Quem compra?");
+    expect(umaPergunta("Você explicou isso.\nQuem compra?\nO que ela precisa?")).toBe("Você explicou isso.\nQuem compra?");
   });
 
   it("a chave SOFIA_NOVA: padrão só administradora, on para todas, off para ninguém", () => {
@@ -140,11 +146,11 @@ describe("Sofia nova: o sistema conduz as perguntas", () => {
     expect(e.respostas).toEqual({ P1: "a", P2: "c" });
   });
 
-  it("resposta sem letra: a IA classifica; se não encaixar, volta a MESMA pergunta", () => {
+  it("resposta sem letra não registra por interpretação da IA e volta à mesma pergunta", () => {
     const e = passo(novoEstado(), "bora").estado;
     const ok = passo(e, "umas cinco horas por semana", "Cinco horas dá um bom espaço. [[RESP:b]]");
-    expect(ok.estado.respostas.P1).toBe("b");
-    expect(perguntasNoTexto(ok.texto)).toEqual(["P2"]);
+    expect(ok.estado.respostas.P1).toBeUndefined();
+    expect(perguntasNoTexto(ok.texto)).toEqual(["P1"]);
     const fora = passo(e, "quanto eu vou ganhar?", "Isso eu não sei te dizer. [[RESP:nenhuma]]");
     expect(fora.estado.respostas.P1).toBeUndefined();
     expect(perguntasNoTexto(fora.texto)).toEqual(["P1"]);
@@ -302,6 +308,15 @@ describe("Sofia nova: trilha, bloco 3 e resultado", () => {
       "Tempo: De 3 a 7 horas por semana. Em blocos", "Urgência:", "Aparecer:", "Venda por conversa:", "Já tem:", "Pedem ajuda em:", "Fácil pra ela:", "Habilidades: Organizar", "Histórico no digital: Nunca tentei", "Não quer: Nada", "Aprofundamento:\n- "]) {
       expect(resumo).toContain(campo);
     }
+  });
+
+  it("bloco 3: nunca repete uma pergunta já respondida; P12=b usa 3 a 5 perguntas", () => {
+    let { e } = ateBloco3({ ...BASE, P12: "b", "P12.1": "Uma planilha pra quem perde as contas do mês" });
+    expect([e.b3!.min, e.b3!.max]).toEqual([3, 5]);
+    const anterior = e.b3!.pergunta;
+    const s = passo(e, "resposta concreta", anterior);
+    expect(s.estado.b3!.pergunta).not.toBe(anterior);
+    expect(s.texto).not.toContain(anterior);
   });
 
   it("segunda opção só aparece se ela não gostar; outra trilha ativa é aceita sem insistir; desligada não", () => {

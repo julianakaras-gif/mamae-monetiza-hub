@@ -72,8 +72,8 @@ const Trilha = () => {
 
   const projectTrilhaId = (activeProject as any)?.trilha as TrilhaId | undefined;
   const trilhaId = isAdmin && previewTrilhaId ? previewTrilhaId : projectTrilhaId;
-  const { trilhas, error: trilhaError, retry: retryTrilha } = useTrilhas();
-  const trilha = trilhaId ? trilhas[trilhaId] : undefined;
+  const { trilhas, definitionOf, resetProjects, loading: definitionsLoading, error: trilhaError, retry: retryTrilha } = useTrilhas();
+  const trilha = trilhaId ? definitionOf(trilhaId, isAdmin && previewTrilhaId ? null : activeProjectId) : undefined;
   const nodes = useMemo(() => buildRenderNodes(trilha), [trilha]);
 
   // Guard: never render Trilha without an active project
@@ -91,11 +91,11 @@ const Trilha = () => {
 
   // Projeto ainda sem trilha definida: leva para a Sofia
   useEffect(() => {
-    if (projectsLoading || !activeProject) return;
-    if (!(activeProject as any).trilha) {
+    if (projectsLoading || definitionsLoading || !activeProject) return;
+    if (!(activeProject as any).trilha || resetProjects.includes(activeProject.id)) {
       navigate("/chat/sofia", { replace: true });
     }
-  }, [projectsLoading, activeProject, navigate]);
+  }, [projectsLoading, definitionsLoading, activeProject, resetProjects, navigate]);
 
   useEffect(() => {
     async function verificarOnboarding() {

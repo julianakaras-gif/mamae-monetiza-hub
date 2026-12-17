@@ -31,7 +31,7 @@
 
 # Sofia markers
 - Parse and strip the [[...]] markers only through supabase/functions/_shared/sofia.ts (server stream) and src/lib/messageText.ts (display and copy), so a marker split across stream chunks never reaches the learner while the saved message keeps it for the trail count.
-- When one Sofia answer is missing, chat buffers the model's reply, reads the marker and runs a second call for the reveal in the same response, because the model only learns the computed trail from the server.
+- Keep new Sofia rules server-owned and atomic, gated to admins until approved; see supabase/functions/AGENTS.md so model output cannot choose state or overwrite answers.
 
 # E-book PDF
 - Keep the e-book assembly rules (schema, prompt, limits, fingerprint, cleanup) in supabase/functions/_shared/ebook.ts as pure functions with no Deno imports, so Vitest and the Chat screen use the same code as build-ebook.

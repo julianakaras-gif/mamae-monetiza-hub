@@ -9,6 +9,8 @@ import { calcularTrilhaSofia, sofiaConfirmReply, sofiaDirectReply, sofiaReveal, 
 import { MARCA_ABERTURA, planejar, resumoSalvo, sofiaNovaAtiva, type EstadoSofia, type Plano, type Saida } from "../_shared/sofia-diag.ts";
 import { SOFIA_TRILHAS } from "../_shared/sofia-score.ts";
 import { SOFIA_NOVA_PROMPT } from "./sofia-nova-prompt.ts";
+import { streamChatCompletion } from "npm:@lovable.dev/ai-gateway@0.3.7";
+import type {} from "../_shared/ai-gateway/models.d.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -3402,8 +3404,8 @@ Deno.serve(async (req) => {
     if (!isFreeAgent(agent_id) && profile?.is_admin !== true) {
       const progress = project_id
         ? await fetchProjectProgress(supabaseUrl, supabaseServiceKey, userId, project_id)
-        : { found: false, trilhaId: null, rows: [] };
-      if (!progress.found || !canUseAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows, nova: sofiaNova })) {
+        : { found: false, trilhaId: null, rows: [], nova: false };
+      if (!progress.found || !canUseAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows, nova: progress.nova })) {
         return new Response(JSON.stringify({ error: "Esta etapa ainda não está liberada na sua trilha." }), {
           status: 403,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -3494,7 +3496,7 @@ Deno.serve(async (req) => {
           { headers: { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}` } },
         );
         const rows = await rs.json();
-        const resumo = Array.isArray(rows) ? String(rows[0]?.summary ?? "").slice(0, MAX_SUMMARY_LENGTH) : "";
+        const resumo = Array.isArray(rows) ? String(rows[0]?.summary ?? "").slice(0, 12000) : "";
         if (resumo) {
           temResumoSofia = true;
           contextSection += `\n\n---\nDIAGNÓSTICO DA SOFIA (resumo do que a aluna contou e do caminho que ela confirmou):\n${resumo}\n\nUse isso em tudo o que fizer. Não pergunte de novo o que já está respondido aqui. O primeiro produto ou serviço já foi definido com a Sofia: parta dele. Pode dizer que a Sofia te passou isso.\n---\n`;
@@ -3579,19 +3581,32 @@ Deno.serve(async (req) => {
     // === SOFIA NOVA: o sistema lê o estado salvo, decide o passo e, se precisar, pede um texto à IA ===
     let diag: Plano | null = null;
     let diagSaida: Saida | null = null;
+    let diagToken: string | null = null;
     if (agent_id === "sofia" && sofiaNova && project_id) {
       const dRes = await fetch(`${supabaseUrl}/rest/v1/sofia_diagnostics?session_id=eq.${session_id}&select=state`, {
         headers: { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}` },
       });
       const dRows = await dRes.json();
       if (!dRes.ok || !Array.isArray(dRows)) throw new Error("Não foi possível ler o diagnóstico");
+      const currentRes = await fetch(`${supabaseUrl}/rest/v1/sofia_diagnostics?project_id=eq.${project_id}&user_id=eq.${userId}&select=session_id&order=created_at.desc&limit=1`, {
+        headers: { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}` },
+      });
+      const currentRows = await currentRes.json();
+      if (!currentRes.ok || !Array.isArray(currentRows)) throw new Error("Não foi possível ler a conversa atual");
+      if (currentRows[0] && currentRows[0].session_id !== session_id) return new Response(JSON.stringify({ error: "Esta conversa está salva no histórico. Abra o diagnóstico atual para continuar." }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       const salvo = dRows[0]?.state?.v === 2 ? (dRows[0].state as EstadoSofia) : null;
       const temMensagemDaAluna = historyArray.some((m: any) => m?.role === "user");
       // Entra no diagnóstico novo: conversa nova, conversa que já está nele, ou diagnóstico antigo
       // que não terminou (projeto ainda sem trilha). Quem já tem trilha segue como estava.
       if (salvo || !temMensagemDaAluna || !projectTrilha) {
+        // Este RPC é reservado ao servidor: a sessão da aluna nunca pode chamá-lo.
+        const service = createClient(supabaseUrl, supabaseServiceKey);
+        const reserved = await service.rpc("sofia_begin", { p_session: session_id, p_user: userId, p_project: project_id });
+        if (reserved.error) throw reserved.error;
+        if (reserved.data.busy) return new Response(JSON.stringify({ error: "Ainda estou respondendo à sua mensagem anterior." }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        diagToken = reserved.data.token;
         const ehAbertura = (m: any) => m?.role === "assistant" && String(m.content ?? "").includes(MARCA_ABERTURA);
-        diag = planejar(salvo, message, { aberturaMostrada: historyArray.some(ehAbertura) });
+        diag = planejar(reserved.data.state?.v === 2 ? reserved.data.state : salvo, message, { aberturaMostrada: historyArray.some(ehAbertura) });
         // A IA só vê a conversa a partir da abertura nova (mensagens antigas ficam salvas, fora do pedido).
         let inicio = -1;
         safeHistory.forEach((m, i) => { if (ehAbertura(m)) inicio = i; });
@@ -3664,7 +3679,7 @@ Deno.serve(async (req) => {
     }
 
     // Save user message
-    await fetch(`${supabaseUrl}/rest/v1/messages`, {
+    if (!diag) await fetch(`${supabaseUrl}/rest/v1/messages`, {
       method: "POST",
       headers: {
         apikey: supabaseServiceKey,
@@ -3718,6 +3733,20 @@ Deno.serve(async (req) => {
 
     // Reserva: Lovable AI Gateway (OpenAI-compatible), como sempre funcionou.
     async function* gatewayText(meta: AiMeta): AsyncGenerator<string> {
+      if (diag) {
+        const stream = await streamChatCompletion({
+          model: "google/gemini-3-flash-preview",
+          messages: messages.map((m) => ({ role: m.role === "system" ? "system" : m.role === "assistant" ? "assistant" : "user", content: m.content })),
+        });
+        for await (const event of stream) {
+          if ("usage" in event && event.usage) meta.usage = event.usage;
+          if ("choices" in event) for (const choice of event.choices) {
+            const content = choice.delta?.content;
+            if (typeof content === "string" && content) yield content;
+          }
+        }
+        return;
+      }
       if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
       const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",
@@ -3873,7 +3902,10 @@ Deno.serve(async (req) => {
               }
             }
             diagSaida = diag.concluir(buf);
-            emit(diagSaida.texto);
+            // Só transmite depois de salvar a rodada inteira. Pergunta e resposta não podem se desencontrar.
+            fullResponse = diagSaida.texto;
+          } else if (diagSaida) {
+            fullResponse = diagSaida.texto;
           } else if (sofiaLastAnswer) {
             let buf = "";
             while (!cur.done) {
@@ -3901,7 +3933,7 @@ Deno.serve(async (req) => {
             }
           }
           // Recusa da Anthropic depois de já ter começado: descarta o trecho e refaz pela reserva.
-          if (meta.provider === "anthropic" && meta.stop_reason === "refusal") {
+          if (!diag && meta.provider === "anthropic" && meta.stop_reason === "refusal") {
             logUsage(meta, { discarded: true });
             fallbackReason = "refusal";
             fullResponse = keepPrefix;
@@ -3926,33 +3958,27 @@ Deno.serve(async (req) => {
         // SOFIA NOVA: salva o estado do diagnóstico e, na confirmação, o resumo e a trilha do projeto.
         if (diag && diagSaida && fullResponse) {
           try {
-            const svc = { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}`, "Content-Type": "application/json" };
             const st = diagSaida.estado;
-            const agora = new Date().toISOString();
-            const row: Record<string, unknown> = {
-              session_id, user_id: userId, project_id, state: st, trilha: st.trilha ?? null, segunda: st.segunda ?? null, updated_at: agora,
-            };
             const confirmada = diagSaida.confirmar;
-            if (confirmada) Object.assign(row, { summary: resumoSalvo(st), confirmed_at: agora });
-            const up = await fetch(`${supabaseUrl}/rest/v1/sofia_diagnostics?on_conflict=session_id`, {
-              method: "POST",
-              headers: { ...svc, Prefer: "resolution=merge-duplicates,return=minimal" },
-              body: JSON.stringify(row),
+            const service = createClient(supabaseUrl, supabaseServiceKey);
+            const committed = await service.rpc("sofia_commit", {
+              p_session: session_id, p_user: userId, p_project: project_id, p_token: diagToken,
+              p_state: st, p_message: message, p_reply: fullResponse,
+              p_trilha: confirmada && SOFIA_TRILHAS[confirmada].ativa ? SOFIA_TRILHAS[confirmada].projeto : null,
+              p_summary: confirmada ? resumoSalvo(st) : null,
             });
-            if (!up.ok) console.error("sofia nova: estado não salvo:", up.status, await up.text());
-            if (confirmada && SOFIA_TRILHAS[confirmada].ativa) {
-              const pr = await fetch(`${supabaseUrl}/rest/v1/projects?id=eq.${project_id}&user_id=eq.${userId}`, {
-                method: "PATCH", headers: svc, body: JSON.stringify({ trilha: SOFIA_TRILHAS[confirmada].projeto }),
-              });
-              if (!pr.ok) console.error("sofia nova: trilha não gravada:", pr.status, await pr.text());
-            }
+            if (committed.error) throw committed.error;
+            const text = fullResponse;
+            fullResponse = "";
+            emit(text);
           } catch (e) {
             console.error("sofia nova: erro ao salvar:", e);
+            send(`data: ${JSON.stringify({ error: "Não consegui salvar sua resposta. Envie de novo para continuar." })}\n\n`);
           }
         }
 
         // SOFIA: grava a trilha confirmada no projeto
-        if (agent_id === "sofia" && project_id && fullResponse) {
+        if (agent_id === "sofia" && !diag && project_id && fullResponse) {
           const tm = fullResponse.match(/\[\[\s*TRILHA_CONFIRMADA\s*:\s*(af|ugc|pp|dk)\s*\]\]/i);
           if (tm) {
             try {
@@ -3971,7 +3997,7 @@ Deno.serve(async (req) => {
           }
         }
         // Save assistant response (with raw markers intact)
-        if (fullResponse) {
+        if (fullResponse && !diag) {
           try {
             await fetch(`${supabaseUrl}/rest/v1/messages`, {
               method: "POST",

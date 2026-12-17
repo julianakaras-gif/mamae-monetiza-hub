@@ -1,3 +1,13 @@
+# Sofia nova: diagnóstico completo (17/12)
+- [x] Questionário fixo e estado no servidor; letras, condicionais, retomada, uma ajuda por pergunta aberta.
+- [x] Pontuação pura com 17 perfis, novas trilhas desligadas/ligadas e tabela de conferência.
+- [x] Bloco 3 com limites por P12, resumo, resultado fixo, confirmação e segunda opção sob pedido.
+- [x] Resumo completo para as especialistas; Aya inicia Produto Próprio para novos diagnósticos.
+- [x] Conversas antigas preservadas e selecionáveis; quem passou da Clara mantém as etapas antigas.
+- [x] Gravação atômica e reserva de rodada, criação única por projeto, funções só para o servidor.
+- [x] 228 testes passaram; funções verificadas pelo Deno; conversa completa na prévia com IA simulada, retomada, histórico e confirmação até a Aya (escritas reais bloqueadas).
+- [ ] Liberar para alunas e publicar só com nova autorização da Ju; chave permanece só para administradora. Validação com IA real e gravação real de uma rodada fica para a liberação controlada.
+
 # Rebranding desperta.
 
 # Filtros por plano no Painel Admin (16/12)

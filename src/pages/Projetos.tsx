@@ -130,7 +130,7 @@ const Projetos = () => {
           {projects.map((p) => {
             const trilhaInfo = p.trilha ? TRILHA_LABELS[p.trilha] : null;
             const isActive = p.id === activeProjectId;
-            const { done: doneNodes, total: totalNodes } = countTrilhaProgress(nodesOf(p.trilha), p.rows);
+            const { done: doneNodes, total: totalNodes } = countTrilhaProgress(nodesOf(p.trilha, p.id), p.rows);
             const pct = totalNodes > 0 ? Math.round((doneNodes / totalNodes) * 100) : 0;
             return (
               <div

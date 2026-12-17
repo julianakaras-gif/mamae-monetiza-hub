@@ -410,6 +410,8 @@ export type Database = {
         Row: {
           confirmed_at: string | null
           created_at: string
+          lease_token: string | null
+          lease_until: string | null
           project_id: string | null
           segunda: string | null
           session_id: string
@@ -423,6 +425,8 @@ export type Database = {
         Insert: {
           confirmed_at?: string | null
           created_at?: string
+          lease_token?: string | null
+          lease_until?: string | null
           project_id?: string | null
           segunda?: string | null
           session_id: string
@@ -435,6 +439,8 @@ export type Database = {
         Update: {
           confirmed_at?: string | null
           created_at?: string
+          lease_token?: string | null
+          lease_until?: string | null
           project_id?: string | null
           segunda?: string | null
           session_id?: string
@@ -635,6 +641,28 @@ export type Database = {
       mark_password_set: {
         Args: Record<PropertyKey, never>
         Returns: undefined
+      }
+      sofia_begin: {
+        Args: { p_project: string; p_session: string; p_user: string }
+        Returns: Json
+      }
+      sofia_commit: {
+        Args: {
+          p_message: string
+          p_project: string
+          p_reply: string
+          p_session: string
+          p_state: Json
+          p_summary?: string
+          p_token: string
+          p_trilha?: string
+          p_user: string
+        }
+        Returns: undefined
+      }
+      sofia_open: {
+        Args: { p_opening: string; p_project: string; p_user: string }
+        Returns: string
       }
     }
     Enums: {

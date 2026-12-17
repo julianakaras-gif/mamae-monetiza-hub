@@ -81,7 +81,7 @@ const ProjetoDetalhe = () => {
                 onClick={() => {
                   // A conversa aberta é sempre a do projeto ativo: ativa este antes de abrir.
                   if (projectId) setProject(projectId);
-                  navigate(`/chat/${s.agent_id}`);
+                  navigate(`/chat/${s.agent_id}?session=${s.id}`);
                 }}
                 className="w-full flex items-center gap-3 p-4 rounded-xl bg-card border border-border hover:shadow-sm transition-shadow text-left"
               >

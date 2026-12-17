@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
       }
       const progress = await fetchProjectProgress(supabaseUrl, supabaseServiceKey, userId, project_id);
       if (!progress.found) return jsonResponse({ error: "Projeto não encontrado ou acesso negado" }, 403);
-      if (!canSkipAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows, isAdmin, nova })) {
+      if (!canSkipAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows, isAdmin, nova: progress.nova })) {
         return jsonResponse({ error: NOT_UNLOCKED }, 403);
       }
       const svc = {
@@ -162,8 +162,8 @@ Deno.serve(async (req) => {
     if (!isAdmin) {
       const progress = project_id
         ? await fetchProjectProgress(supabaseUrl, supabaseServiceKey, userId, project_id)
-        : { found: false, trilhaId: null, rows: [] };
-      if (!progress.found || !canUseAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows, nova })) {
+        : { found: false, trilhaId: null, rows: [], nova: false };
+      if (!progress.found || !canUseAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows, nova: progress.nova })) {
         return jsonResponse({ error: NOT_UNLOCKED }, 403);
       }
     }

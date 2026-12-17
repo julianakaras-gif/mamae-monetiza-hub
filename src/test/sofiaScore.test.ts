@@ -69,9 +69,10 @@ describe("Sofia nova: pontuação das trilhas (o sistema decide, não a IA)", ()
     expect(["servicos_ia", "meu_negocio_digital"]).toContain(r.principal);
   });
 
-  it("sempre devolve uma principal ativa e motivos ligados às respostas", () => {
+  it("não indica trilha rejeitada quando todas foram descartadas; motivos ligados às respostas", () => {
     const r = pontuarSofia({ rejeita: [...ORDEM_TRILHAS] as TrilhaSofia[] });
-    expect(trilhasAtivas()).toContain(r.principal);
+    expect(r.principal).toBeNull();
+    expect(r.segunda).toBeNull();
     const m = pontuarSofia(perfil("Quer algo seu").r).motivos.produto_proprio;
     expect(m.length).toBeGreaterThanOrEqual(3);
     expect(m.every((x) => /^P\d/.test(x.pergunta) && x.texto.length > 10)).toBe(true);

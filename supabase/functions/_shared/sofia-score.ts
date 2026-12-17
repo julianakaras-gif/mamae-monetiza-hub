@@ -175,7 +175,7 @@ function avaliar(r: RespostasSofia): Record<TrilhaSofia, { pontos: number; motiv
 }
 
 export interface ResultadoSofia {
-  principal: TrilhaSofia;
+  principal: TrilhaSofia | null;
   segunda: TrilhaSofia | null;
   pontos: Record<TrilhaSofia, number>;
   /** Motivos de cada trilha, do mais forte para o mais fraco, ligados às respostas dela. */
@@ -196,9 +196,8 @@ export function pontuarSofia(r: RespostasSofia, ativas: TrilhaSofia[] = trilhasA
 
   const rejeita = new Set(r.rejeita ?? []);
   let candidatas = ORDEM_TRILHAS.filter((t) => ativas.includes(t) && !rejeita.has(t));
-  // Se ela rejeitou tudo o que está ligado, a rejeição deixa de valer (sempre existe um caminho).
-  if (candidatas.length === 0) candidatas = ORDEM_TRILHAS.filter((t) => ativas.includes(t));
-  if (candidatas.length === 0) candidatas = [...ORDEM_TRILHAS];
+  // Nenhum caminho disponível: não ressuscita trilha rejeitada ou desligada.
+  if (candidatas.length === 0) return { principal: null, segunda: null, pontos, motivos };
 
   // Empate: primeiro o que a P6 aponta, depois Afiliação para quem precisa de dinheiro logo, depois a ordem fixa.
   const preferidas: TrilhaSofia[] = [

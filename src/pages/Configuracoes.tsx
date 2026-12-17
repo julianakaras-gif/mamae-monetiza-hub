@@ -263,7 +263,7 @@ const Configuracoes = () => {
                 </div>
                 <p style={{ fontSize: 13, color: "hsl(var(--muted-foreground))" }}>
                   {(() => {
-                    const { done, total } = countTrilhaProgress(nodesOf(project.trilha), projectProgress[project.id] || []);
+                    const { done, total } = countTrilhaProgress(nodesOf(project.trilha, project.id), projectProgress[project.id] || []);
                     return total > 0 ? `${done} de ${total} etapas` : "Trilha ainda não definida";
                   })()}
                 </p>
