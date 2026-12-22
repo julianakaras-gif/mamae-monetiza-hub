@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   concluirPonte, contarPalavras, extrairPonte, historicoSemPonte, IDENTIDADE_PADRAO, lerBriefing, montarPromptPonte,
-  ponteAgentes, ponteAtiva, ponteDaMensagem, ponteMarca, ponteModo, PonteStreamFilter, PONTE_FRASE_DIRETA, PONTE_FRASE_PRONTA,
-  PONTE_INSTRUCOES, PONTE_MENSAGEM_DIRETA, PONTE_META_PALAVRAS, PONTE_NOTA_HISTORICO, semTravessao,
+  ponteAgentes, ponteAtiva, ponteContextoNome, ponteDaMensagem, ponteFrasePronta, ponteMarca, ponteModo, PonteStreamFilter, PONTE_FRASE_DIRETA,
+  PONTE_INSTRUCOES, PONTE_MAX_PALAVRAS_LINHA, PONTE_MENSAGEM_DIRETA, PONTE_META_PALAVRAS, PONTE_NOTA_HISTORICO, PONTE_PEDIDO_DE_NOVO, primeiroNome, semTravessao,
 } from "../../supabase/functions/_shared/prompt-ponte";
 import { askedDirect, repliesAfterDirect } from "@/lib/bridgePrompts";
 import { contaDeTestePonte, PONTE_CONTAS_TESTE } from "../../supabase/functions/_shared/ponte-teste";
@@ -13,7 +13,8 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
 const ID = "3f2b1c9e-8a47-4d21-9b6e-0c5d7e1f2a34";
 const RESPOSTA = `Lista aprovada.\n\n${bloco(BLOCO_PLANNER)}\n\nSe preferir que eu escreva o material aqui dentro, toque em Prefiro receber aqui dentro.`;
-const montar = (campos: string, temIdentidade = false) => montarPromptPonte({ briefing: lerBriefing(campos)!, temIdentidade });
+const montar = (campos: string) => montarPromptPonte({ briefing: lerBriefing(campos)! });
+const FRASE_PLANNER = "Seu planner está desenhado, Marina. Agora copia o texto abaixo e cola no seu Muse. Ele monta o PDF com as suas cores e a sua estrutura. Se travar em alguma parte, volta aqui que eu te ajudo.";
 
 describe("quem vê o prompt-ponte", () => {
   it("começa em teste: só administradora, só na Lira", () => {
@@ -80,7 +81,39 @@ describe("quando a Lira gera o prompt (instruções acrescentadas só com a chav
     expect(PONTE_INSTRUCOES).toContain("Assim que ela APROVAR a lista, gere o prompt-ponte nessa mesma resposta. Nunca antes da aprovação.");
     expect(PONTE_INSTRUCOES).toContain("Se ela já chegar com título e lista decididos e disser que aprova, gere direto.");
     expect(PONTE_INSTRUCOES).toContain("NÃO escreve capítulos, páginas, modelos ou abas");
-    expect(PONTE_INSTRUCOES).toContain("SOMENTE OS TÍTULOS");
+    expect(PONTE_INSTRUCOES).toContain("Não escreva o texto dos capítulos nem das páginas.");
+  });
+  it("propõe tudo junto para aprovar: lista com título e linha curta, tamanho e uso, número de páginas, estilo e rodapé", () => {
+    expect(PONTE_INSTRUCOES).toContain("Proponha TUDO JUNTO, numa resposta só, para ela aprovar ou trocar, sem virar interrogatório");
+    expect(PONTE_INSTRUCOES).toContain("TÍTULO E UMA LINHA CURTA dizendo o que entra ali (até 25 palavras)");
+    expect(PONTE_INSTRUCOES).toContain("Páginas repetidas podem ser agrupadas");
+    for (const parte of ["o tamanho da página e o uso", "o número aproximado de páginas", "o estilo visual em poucas palavras", "o texto do rodapé"]) expect(PONTE_INSTRUCOES).toContain(parte);
+  });
+  it("itens já definidos só entram se a conversa definiu; cores com função, no máximo duas fontes, sem inventar", () => {
+    expect(PONTE_INSTRUCOES).toContain("JÁ DEFINIDOS só entra quando a conversa definiu de fato");
+    expect(PONTE_INSTRUCOES).toContain("deixe o campo vazio e não invente: o Muse cria");
+    expect(PONTE_INSTRUCOES).toContain("dizendo a função de cada cor (principal, fundo, detalhes, texto)");
+    expect(PONTE_INSTRUCOES).toContain("use as cores e as fontes que a aluna disse nesta conversa");
+    expect(PONTE_INSTRUCOES).toContain("Nunca mais de duas fontes.");
+  });
+  it("frase antes do cartão: com o nome da aluna e sem falar de tempo", () => {
+    expect(PONTE_INSTRUCOES).toContain(FRASE_PLANNER);
+    expect(PONTE_INSTRUCOES).toContain("NÃO diga que leva poucos minutos, que é rápido nem quanto tempo demora.");
+    expect(PONTE_INSTRUCOES).toContain("Depois do bloco, não escreva nada.");
+    expect(ponteFrasePronta({ tipo: "planner", nome: "Marina" })).toBe(FRASE_PLANNER);
+    expect(ponteFrasePronta({ tipo: "ebook", nome: "" })).toMatch(/^Seu e-book está desenhado\. Agora copia/);
+    expect(ponteFrasePronta({ tipo: "planilha", nome: "Ana" })).toContain("Sua planilha está desenhada, Ana. ");
+    for (const t of ["ebook", "planner", "template", "planilha"] as const) expect(ponteFrasePronta({ tipo: t, nome: "Ana" })).not.toMatch(/minuto|rápid|rapid/i);
+  });
+  it("o nome vem do cadastro, só o primeiro, e só entra no contexto quando existe", () => {
+    expect(primeiroNome("marina alves")).toBe("Marina");
+    expect(primeiroNome("  ")).toBe("");
+    expect(primeiroNome(null)).toBe("");
+    expect(ponteContextoNome("Marina Alves")).toContain("NOME DA ALUNA: Marina\n");
+    expect(ponteContextoNome("")).toBe("");
+  });
+  it("mãe: nunca como vocativo, mas pode no nome do produto e na descrição do público", () => {
+    expect(PONTE_INSTRUCOES).toContain('Nunca use "mãe" como vocativo para a leitora; no nome do produto ou na descrição do público a palavra pode aparecer.');
   });
   it("mudança depois do prompt: ajusta e gera um prompt atualizado", () => {
     expect(PONTE_INSTRUCOES).toContain("gere o bloco de novo, completo e atualizado");
@@ -90,14 +123,17 @@ describe("quando a Lira gera o prompt (instruções acrescentadas só com a chav
     expect(PONTE_INSTRUCOES).toContain("Não refaça o recorte, não reapresente a estrutura");
     expect(PONTE_INSTRUCOES).toContain("Não pergunte de novo o que já foi decidido.");
   });
-  it("não tem travessão", () => expect(PONTE_INSTRUCOES).not.toMatch(/[—–]/));
+  it("não tem travessão", () => {
+    expect(PONTE_INSTRUCOES).not.toMatch(/[—–]/);
+    expect(PONTE_PEDIDO_DE_NOVO).not.toMatch(/[—–]/);
+  });
 });
 
 describe("detecção do bloco", () => {
   it("bloco completo: tira os delimitadores e o texto do bloco da conversa", () => {
     const r = extrairPonte(RESPOSTA);
     expect(r.estado).toBe("completo");
-    expect(r.corpo).toContain("Planner Semana Leve");
+    expect(r.corpo).toContain("Rotina Leve");
     expect(r.visivel).toBe("Lista aprovada.\n\nSe preferir que eu escreva o material aqui dentro, toque em Prefiro receber aqui dentro.");
   });
   it("aceita minúsculas, espaços e bloco de código em volta", () => {
@@ -131,14 +167,14 @@ describe("nada do bloco aparece enquanto a resposta chega", () => {
   it.each([1, 2, 3, 7, 50, 4000])("trechos de %i caracteres", (tamanho) => {
     const { tela, telas } = transmitir(RESPOSTA, tamanho);
     for (const t of telas) {
-      expect(t).not.toMatch(/PROMPT-|\[\/|Planner Semana Leve|TIPO:|LISTA:/);
+      expect(t).not.toMatch(/PROMPT-|\[\/|Rotina Leve|TIPO:|LISTA:|QUEM SOU|#8FA998/);
       expect(t.endsWith("[")).toBe(false);
     }
     expect(tela.replace(/\n{3,}/g, "\n\n")).toBe("Lista aprovada.\n\nSe preferir que eu escreva o material aqui dentro, toque em Prefiro receber aqui dentro.");
   });
   it("bloco cortado: a tela fica só com o texto de antes", () => {
     const { tela, telas } = transmitir(`Aqui vai.\n\n[PROMPT-PONTE]\n${BLOCO_PLANNER.slice(0, 300)}`, 5);
-    for (const t of telas) expect(t).not.toMatch(/PROMPT|Planner/);
+    for (const t of telas) expect(t).not.toMatch(/PROMPT|Rotina|Marina/);
     expect(tela.trim()).toBe("Aqui vai.");
   });
   it("colchetes comuns da Lira continuam aparecendo", () => {
@@ -149,35 +185,50 @@ describe("nada do bloco aparece enquanto a resposta chega", () => {
 });
 
 describe("leitura do briefing", () => {
-  it("lê os campos e a lista de títulos, na ordem", () => {
-    const b = lerBriefing(BLOCO_EBOOK)!;
-    expect(b.tipo).toBe("ebook");
-    expect(b.titulo).toBe("Lancheira sem Briga");
-    expect(b.subtitulo).toBe("20 combinações para a lancheira da escola, montadas em 10 minutos");
-    expect(b.itens).toHaveLength(7);
-    expect(b.itens[0]).toBe("Por que a lancheira volta cheia");
-    expect(b.itens[6]).toBe("Quem escreveu");
-    expect(b.autora).toContain("nutricionista infantil há 9 anos");
-    expect(b.autora).toContain("uma paciente de 6 anos");
-    expect(b.tamanho).toBe("cerca de 24 páginas");
+  it("lê os campos e a lista com título e linha curta, na ordem, guardando os agrupamentos", () => {
+    const b = lerBriefing(BLOCO_PLANNER)!;
+    expect(b.tipo).toBe("planner");
+    expect(b.nome).toBe("Marina");
+    expect(b.quemSou).toBe("professora de educação infantil");
+    expect(b.titulo).toBe("Rotina Leve");
+    expect(b.itens).toHaveLength(8);
+    expect(b.itens[0]).toBe("1. Capa: título, subtítulo e meu nome");
+    expect(b.itens[4]).toMatch(/^5 a 11\. Uma página por dia, com a missão do dia/);
+    expect(b.itens[7]).toMatch(/^18\. Quem fez este planner/);
+    expect(b.total).toBe("18 páginas");
+    expect(b.definidosTitulo).toBe("As missões dos 7 dias, já definidas");
+    expect(b.definidos).toHaveLength(7);
+    expect(b.definidos[1]).toBe("Dia 2: escolher um horário âncora, só um, para repetir todos os dias");
   });
   it("aceita nomes de campo em negrito, com ou sem acento, e os nomes da lista por tipo", () => {
     const b = lerBriefing("**Tipo:** Planilha\n**TITULO:** Controle do Mês\n**ABAS:**\n- Instruções\n- **Lançamentos**\n- Resumo do mês")!;
     expect(b.tipo).toBe("planilha");
     expect(b.titulo).toBe("Controle do Mês");
-    expect(b.itens).toEqual(["Instruções", "Lançamentos", "Resumo do mês"]);
+    expect(b.itens).toEqual(["1. Instruções", "2. Lançamentos", "3. Resumo do mês"]);
   });
-  it("prompt sem texto de capítulo: o que vier além do título é descartado", () => {
-    const comTexto = `TIPO: e-book\nTÍTULO: Lancheira sem Briga\nLISTA:\n1. Por que a lancheira volta cheia\nVocê já abriu a lancheira no fim do dia e encontrou tudo lá? Neste capítulo você vai entender os três motivos.\n\n- Promessa: entender o motivo\n2. A regra das duas escolhas: ${"a criança escolhe entre duas opções na véspera e isso muda tudo porque ela sente que decide. ".repeat(4)}\nCampos: Fruta, Proteína, Lanche seco.\n3. Como montar tudo no domingo`;
+  it("texto pronto não passa: fica o título e uma linha curta, e o que passar é cortado", () => {
+    const longo = "a criança escolhe entre duas opções na véspera e isso muda tudo porque ela sente que decide. ".repeat(4);
+    const comTexto = `TIPO: e-book\nTÍTULO: Lancheira sem Briga\nLISTA:\n1. Por que a lancheira volta cheia: os motivos mais comuns\nVocê já abriu a lancheira no fim do dia e encontrou tudo lá? Neste capítulo você vai entender os três motivos.\n\nCampos: Fruta, Proteína, Lanche seco.\n2. A regra das duas escolhas: ${longo}\n3. Como montar tudo no domingo\n4. ${"Capítulo sem dois-pontos e comprido demais para ser só um título ".repeat(6)}`;
     const b = lerBriefing(comTexto)!;
-    expect(b.itens[0]).toBe("Por que a lancheira volta cheia");
-    expect(b.itens).toContain("A regra das duas escolhas");
-    expect(b.itens).toContain("Como montar tudo no domingo");
-    const texto = montarPromptPonte({ briefing: b, temIdentidade: false });
+    expect(b.itens[0]).toBe("1. Por que a lancheira volta cheia: os motivos mais comuns");
+    expect(b.itens[1].startsWith("2. A regra das duas escolhas: a criança escolhe entre duas opções na véspera")).toBe(true);
+    expect(b.itens[2]).toBe("3. Como montar tudo no domingo");
+    const palavrasDaLinha = (item: string) => contarPalavras(item.includes(": ") ? item.slice(item.indexOf(": ") + 2) : item.replace(/^\S+\s/, ""));
+    for (const item of b.itens) expect(palavrasDaLinha(item)).toBeLessThanOrEqual(PONTE_MAX_PALAVRAS_LINHA + 4);
+    expect(palavrasDaLinha(b.itens[1])).toBeLessThanOrEqual(PONTE_MAX_PALAVRAS_LINHA);
+    const texto = montarPromptPonte({ briefing: b });
     expect(texto).not.toContain("Você já abriu a lancheira");
-    expect(texto).not.toContain("ela sente que decide");
     expect(texto).not.toContain("Campos: Fruta");
-    for (const t of b.itens) expect(t.length).toBeLessThanOrEqual(110);
+    expect(texto.split("ela sente que decide").length - 1).toBeLessThanOrEqual(1);
+  });
+  it("itens já definidos: uma linha cada, cortada se passar; sem itens, a lista não aparece", () => {
+    const b = lerBriefing(`TÍTULO: X\nLISTA:\n1. A\n2. B\nJÁ DEFINIDOS: Os desafios\n- Desafio 1: ${"beber água ao acordar ".repeat(20)}\n- Desafio 2: dormir cedo`)!;
+    expect(b.definidos).toHaveLength(2);
+    expect(contarPalavras(b.definidos[0])).toBeLessThanOrEqual(PONTE_MAX_PALAVRAS_LINHA);
+    expect(montarPromptPonte({ briefing: b })).toContain("Os desafios (já definido):\n- Desafio 1: beber água");
+    expect(montar(BLOCO_EBOOK)).not.toMatch(/já definid/i);
+    expect(montar(BLOCO_EBOOK)).not.toContain("O que já está definido acima, mantenha.");
+    expect(montar("TÍTULO: X\nLISTA:\n1. A\n2. B\nJÁ DEFINIDOS: não foram definidos")).not.toMatch(/já definid/i);
   });
   it("não é briefing válido sem título ou com menos de dois itens", () => {
     expect(lerBriefing("TIPO: e-book\nLISTA:\n1. A\n2. B")).toBeNull();
@@ -185,34 +236,40 @@ describe("leitura do briefing", () => {
     expect(lerBriefing("Texto corrido sem campo nenhum.")).toBeNull();
   });
   it("campo vazio ou 'não definido' não entra no texto", () => {
-    const texto = montar("TIPO: e-book\nTÍTULO: X\nSUBTÍTULO:\nLISTA:\n1. A\n2. B\nTAMANHO: não foi definido\nPREFERÊNCIAS: nenhuma");
-    expect(texto).not.toMatch(/Subtítulo:|Tamanho aproximado|Preferências e restrições|TAMANHO E PREFERÊNCIAS/);
+    const texto = montar("TIPO: e-book\nTÍTULO: X\nSUBTÍTULO:\nLISTA:\n1. A\n2. B\nFORMATO: não foi definido\nTOTAL:\nRODAPÉ: vazio\nPREFERÊNCIAS: nenhuma");
+    expect(texto).not.toMatch(/Rodapé:|Pedidos meus|não foi definido/);
+    expect(texto).toContain("Estrutura, nesta ordem:\n1. A\n2. B");
+    expect(texto).toContain('O produto se chama "X".');
   });
 });
 
 describe("texto final do prompt", () => {
-  it("leva o que foi decidido: tipo, título, subtítulo, tema, público, problema, resultado, autora, lista, tamanho e preferências", () => {
-    const texto = montar(BLOCO_EBOOK, true);
-    for (const parte of [
-      "Tipo: E-book", "Título: Lancheira sem Briga", "Subtítulo: 20 combinações", "Tema: lanche escolar", "Para quem é: mulheres que montam",
-      "Problema que resolve: a lancheira volta cheia", "O que a leitora consegue com ele: montar a lancheira", "QUEM É A AUTORA\nCarla Menezes",
-      "CAPÍTULOS, NESTA ORDEM\n1. Por que a lancheira volta cheia\n2. A regra das duas escolhas", "7. Quem escreveu",
-      "Tamanho aproximado: cerca de 24 páginas", "Preferências e restrições da autora: sem receitas com açúcar refinado",
-    ]) expect(texto).toContain(parte);
+  it("é escrito em primeira pessoa, como a aluna falando com o Muse, no formato de referência", () => {
+    const texto = montar(BLOCO_PLANNER);
+    expect(texto.startsWith("Oi! Sou a Marina, professora de educação infantil, e quero que você crie para mim um planner digital completo, pronto para vender, em PDF.\n\n")).toBe(true);
+    expect(texto).toContain('O produto se chama "Rotina Leve: planner de 7 dias para mães de crianças de 2 a 5 anos". É para mães de crianças de 2 a 5 anos que querem uma rotina sem rigidez. Ele ajuda a organizar manhã, tarde e noite da criança sem rigidez, com blocos de tempo flexíveis e uma missão simples por dia.');
+    expect(texto).toContain("Formato e identidade:\n- Tamanho A5, retrato, margens confortáveis para imprimir em casa ou usar no celular\n- Cores: verde sálvia #8FA998 como cor principal, creme #FAF6EF como fundo, terracota suave #C97C5D só nos detalhes, texto em marrom escuro #3E342E\n- Fontes: uma arredondada e acolhedora nos títulos, uma limpa e legível no texto\n- Cantos arredondados, bastante espaço em branco, visual calmo e organizado\n- Rodapé: \"Rotina Leve, por Marina\" e o número da página");
+    expect(texto).toContain("Estrutura, nesta ordem, 18 páginas:\n1. Capa: título, subtítulo e meu nome\n2. Boas-vindas:");
+    expect(texto).toContain("As missões dos 7 dias, já definidas:\n- Dia 1: observar antes de mudar, anotar como o dia realmente acontece\n- Dia 2:");
+    expect(texto).not.toMatch(/a autora|PEDIDO|O MATERIAL/);
+  });
+  it("sem nome ou sem 'quem sou', a abertura continua natural, e o caso real entra quando ela contou", () => {
+    expect(montar(BLOCO_PLANILHA).startsWith("Oi! Quero que você crie para mim uma planilha completa, pronta para vender, com as fórmulas funcionando e um guia de uso em PDF.")).toBe(true);
+    expect(montar(BLOCO_TEMPLATE).startsWith("Oi! Sou a Bia e quero que você crie para mim um conjunto de templates completo")).toBe(true);
+    expect(montar(BLOCO_EBOOK)).toContain("Um caso real meu, que você pode usar: uma paciente minha de 6 anos");
+    expect(montar(BLOCO_PLANNER)).not.toContain("Um caso real meu");
   });
   it("pede ao Muse que ESCREVA o conteúdo, ajustado por tipo", () => {
     const e = montar(BLOCO_EBOOK), p = montar(BLOCO_PLANNER), t = montar(BLOCO_TEMPLATE), s = montar(BLOCO_PLANILHA);
-    expect(e).toContain("escreva o texto completo de cada capítulo, seguindo os títulos abaixo, na ordem, com explicações práticas, exemplos e exercícios quando fizer sentido");
+    expect(e).toContain("escreva o texto completo de cada capítulo, seguindo a estrutura acima, na ordem, com explicações práticas, exemplos e exercícios quando fizer sentido");
     expect(e).toContain("Depois monte o material final.");
     expect(p).toContain("crie cada página");
     expect(p).toContain("os campos que a pessoa preenche e as instruções de uso");
-    expect(p).toContain("PÁGINAS, NESTA ORDEM");
     expect(t).toContain("os campos que a pessoa troca e as instruções de uso");
-    expect(t).toContain("MODELOS, NESTA ORDEM");
     expect(s).toContain("crie cada aba");
     expect(s).toContain("as fórmulas funcionando");
-    expect(s).toContain("ABAS, NESTA ORDEM");
     for (const x of [e, p, t, s]) expect(x).toContain("O conteúdo ainda não está escrito");
+    expect(p).toContain("O que já está definido acima, mantenha.");
   });
   it("os quatro tipos saem com o tipo e a entrega certos", () => {
     expect(montar(BLOCO_EBOOK)).toContain("- Entregue o e-book em PDF.");
@@ -225,77 +282,93 @@ describe("texto final do prompt", () => {
   it("o Muse escreve o tema, mas não inventa fatos; em saúde, dinheiro ou lei, sinaliza o que revisar", () => {
     const texto = montar(BLOCO_EBOOK);
     expect(texto).toContain("Você tem liberdade para escrever o conteúdo sobre o tema.");
-    expect(texto).toContain("Não invente fatos sobre a autora, casos, depoimentos, números, estatísticas nem resultados. Se faltar um dado desses, pergunte para mim antes de escrever.");
-    expect(texto).toContain("Em tema de saúde, dinheiro ou lei, evite afirmação sem fonte e sinalize, no próprio texto, o que a autora precisa revisar.");
+    expect(texto).toContain("Não invente fatos sobre mim, casos, depoimentos, números, estatísticas nem resultados. Se faltar um dado desses, me pergunte antes de escrever.");
+    expect(texto).toContain("Em tema de saúde, dinheiro ou lei, evite afirmação sem fonte e sinalize, no próprio texto, o que eu preciso revisar.");
   });
-  it("todo prompt leva as regras fixas de tom e de entrega", () => {
-    const texto = montar(BLOCO_PLANNER);
-    expect(texto).toContain("Português brasileiro");
-    expect(texto).toContain("amiga acolhedora");
-    expect(texto).toContain('Trate a leitora por "você", no feminino');
-    expect(texto).toContain('Nunca chame a leitora de "mãe" como vocativo');
-    expect(texto).toContain("Sem promessa de faturamento, de prazo ou de resultado garantido");
-    expect(texto).toContain("Não use travessão longo");
-    expect(texto).toContain("conferência visual de todas as páginas");
-    expect(texto).toContain("encostar no rodapé nem sair da margem");
-    expect(texto).toContain("capa separada, em imagem");
-    expect(texto).not.toMatch(/[—–]/);
+  it("todo prompt leva as regras fixas de escrita e de entrega, com a página apertada dividida em duas", () => {
+    for (const c of [BLOCO_EBOOK, BLOCO_PLANNER, BLOCO_TEMPLATE, BLOCO_PLANILHA]) {
+      const texto = montar(c);
+      expect(texto).toContain("Português brasileiro");
+      expect(texto).toContain("amiga acolhedora");
+      expect(texto).toContain('Trate a leitora por "você", no feminino');
+      expect(texto).toContain('Nunca chame a leitora de "mãe" como vocativo');
+      expect(texto).toContain("No nome do produto e na descrição do público a palavra pode aparecer.");
+      expect(texto).toContain("Sem promessa de faturamento, de prazo ou de resultado garantido");
+      expect(texto).toContain("Não use travessão longo");
+      expect(texto).toContain("conferência visual de todas as páginas");
+      expect(texto).toContain("encostar no rodapé nem sair da margem");
+      expect(texto).toContain("- Se alguma página ficar apertada, divida em duas em vez de diminuir a letra.");
+      expect(texto).toContain("capa separada, em imagem");
+      expect(texto).not.toMatch(/[—–]/);
+    }
   });
-  it("sem identidade visual definida: entra o padrão provisório, com o aviso", () => {
-    const texto = montar(BLOCO_PLANNER);
+  it("sem cores da Alice nem da conversa: entra o padrão provisório, com a função de cada cor e o aviso", () => {
+    const texto = montar(BLOCO_EBOOK);
     for (const cor of ["#7A2E43", "#4F1D2C", "#FBF6F3", "#C98B86", "#B8925A", "#3D2A2E"]) expect(texto).toContain(cor);
     expect(texto).toContain(IDENTIDADE_PADRAO);
+    expect(IDENTIDADE_PADRAO).toContain("vinho #7A2E43 como cor principal");
+    expect(IDENTIDADE_PADRAO).toContain("marfim #FBF6F3 como fundo");
+    expect(IDENTIDADE_PADRAO).toContain("dourado #B8925A só nos detalhes");
+    expect(IDENTIDADE_PADRAO).toContain("Cormorant Garamond nos títulos, Montserrat no texto");
     expect(texto).toMatch(/provisóri/i);
   });
-  it("com a identidade da Alice, o padrão provisório não entra", () => {
-    const texto = montar(BLOCO_EBOOK, true);
-    expect(texto).toContain("IDENTIDADE VISUAL\nVerde #2F5D50");
-    expect(texto).toContain("Playfair Display");
+  it("com cores definidas (da Alice ou ditas na conversa), o padrão provisório não entra", () => {
+    const texto = montar(BLOCO_PLANNER);
+    expect(texto).toContain("verde sálvia #8FA998 como cor principal");
     expect(texto).not.toContain("#7A2E43");
-    expect(texto).not.toMatch(/PROVISÓRIA/);
+    expect(texto).not.toMatch(/provisóri/i);
+    const semCodigo = montar("TÍTULO: X\nCORES: verde claro como principal, branco no fundo\nLISTA:\n1. A\n2. B");
+    expect(semCodigo).toContain("- Cores: verde claro como principal, branco no fundo");
+    expect(semCodigo).toContain("- Fontes: escolha no máximo duas");
+    expect(semCodigo).not.toContain("#7A2E43");
   });
-  it("cores sem a etapa da Alice no projeto não valem: usa o padrão provisório", () => {
-    expect(montar(BLOCO_EBOOK, false)).toContain("#7A2E43");
-    expect(montar(BLOCO_EBOOK, false)).not.toContain("#2F5D50");
+  it("no máximo duas fontes", () => {
+    const b = lerBriefing("TÍTULO: X\nCORES: azul #112233 como principal\nFONTES:\n- Playfair Display nos títulos\n- Lato no texto\n- Pacifico nos destaques\nLISTA:\n1. A\n2. B")!;
+    expect(b.fontes).toBe("Playfair Display nos títulos, Lato no texto");
+    expect(lerBriefing("TÍTULO: X\nFONTES: Playfair; Lato; Pacifico; Roboto\nLISTA:\n1. A\n2. B")!.fontes).toBe("Playfair, Lato");
   });
   it("o briefing é curto: os exemplos ficam dentro da meta de palavras", () => {
-    for (const c of [BLOCO_EBOOK, BLOCO_PLANNER, BLOCO_TEMPLATE, BLOCO_PLANILHA]) {
-      expect(contarPalavras(montar(c, true))).toBeLessThanOrEqual(PONTE_META_PALAVRAS);
-      expect(contarPalavras(montar(c, false))).toBeLessThanOrEqual(PONTE_META_PALAVRAS);
-    }
+    for (const c of [BLOCO_EBOOK, BLOCO_PLANNER, BLOCO_TEMPLATE, BLOCO_PLANILHA]) expect(contarPalavras(montar(c))).toBeLessThanOrEqual(PONTE_META_PALAVRAS);
   });
   it("troca travessão por vírgula ou hífen", () => {
     expect(semTravessao("Rotina — sem culpa. 3–5 itens—ok")).toBe("Rotina, sem culpa. 3-5 itens-ok");
-    expect(montar("TIPO: e-book\nTÍTULO: Rotina — sem culpa\nLISTA:\n1. A\n2. B")).toContain("Título: Rotina, sem culpa");
+    expect(montar("TIPO: e-book\nTÍTULO: Rotina — sem culpa\nLISTA:\n1. A\n2. B")).toContain('O produto se chama "Rotina, sem culpa".');
   });
 });
 
 describe("fechamento da resposta", () => {
   it("briefing válido vira prompt-ponte sem pedir de novo", async () => {
     const pedirDeNovo = vi.fn();
-    const r = await concluirPonte({ temIdentidade: false, raw: RESPOSTA, pedirDeNovo });
+    const r = await concluirPonte({ raw: RESPOSTA, pedirDeNovo });
     expect(pedirDeNovo).not.toHaveBeenCalled();
     expect(r.ponte?.tipo).toBe("planner");
-    expect(r.ponte?.texto).toContain("Título: Planner Semana Leve");
-    expect(r.visivel).not.toMatch(/PROMPT-PONTE|Planner Semana Leve/);
+    expect(r.ponte?.texto).toContain('O produto se chama "Rotina Leve');
+    expect(r.visivel).not.toMatch(/PROMPT-PONTE|Rotina Leve/);
     expect(r.acrescimo).toBe("");
   });
-  it("aluna que chegou com tudo decidido e aprovou: vale mesmo na primeira resposta da Lira", async () => {
-    const r = await concluirPonte({ temIdentidade: false, raw: bloco(BLOCO_EBOOK), pedirDeNovo: vi.fn() });
-    expect(r.ponte?.tipo).toBe("ebook");
-    expect(r.visivel).toBe(PONTE_FRASE_PRONTA);
-    expect(r.acrescimo).toBe(PONTE_FRASE_PRONTA);
+  it("aluna que chegou com tudo decidido e aprovou: vale mesmo na primeira resposta, com a frase do sistema antes do cartão", async () => {
+    const r = await concluirPonte({ raw: bloco(BLOCO_PLANNER), pedirDeNovo: vi.fn() });
+    expect(r.ponte?.tipo).toBe("planner");
+    expect(r.visivel).toBe(FRASE_PLANNER);
+    expect(r.acrescimo).toBe(FRASE_PLANNER);
+  });
+  it("sem o campo NOME, entra o primeiro nome do cadastro", async () => {
+    const r = await concluirPonte({ raw: bloco(BLOCO_PLANILHA), nomeAluna: "juliana karas", pedirDeNovo: vi.fn() });
+    expect(r.ponte?.texto.startsWith("Oi! Sou a Juliana e quero que você crie para mim uma planilha completa")).toBe(true);
+    expect(r.visivel).toContain("Sua planilha está desenhada, Juliana.");
+    const comNome = await concluirPonte({ raw: bloco(BLOCO_PLANNER), nomeAluna: "juliana karas", pedirDeNovo: vi.fn() });
+    expect(comNome.ponte?.texto.startsWith("Oi! Sou a Marina,")).toBe(true);
   });
   it.each([
     ["cortado", `Aqui vai.\n[PROMPT-PONTE]\n${BLOCO_PLANNER.slice(0, 200)}`],
     ["fora do formato", `Aqui vai.\n${bloco("Um texto corrido sobre o planner, sem campos.")}`],
   ])("bloco %s: gera de novo uma vez e usa o segundo", async (_n, raw) => {
     const pedirDeNovo = vi.fn().mockResolvedValue(bloco(BLOCO_PLANNER));
-    const r = await concluirPonte({ temIdentidade: false, raw, pedirDeNovo });
+    const r = await concluirPonte({ raw, pedirDeNovo });
     expect(pedirDeNovo).toHaveBeenCalledTimes(1);
     expect(pedirDeNovo).toHaveBeenCalledWith("Aqui vai.");
     expect(r.tentouDeNovo).toBe(true);
-    expect(r.ponte?.texto).toContain("6. Revisão da sexta");
+    expect(r.ponte?.texto).toContain("12. Revisão da semana");
     expect(r.visivel).toBe("Aqui vai.");
   });
   it.each([
@@ -303,7 +376,7 @@ describe("fechamento da resposta", () => {
     ["erro da IA", () => Promise.reject(new Error("529"))],
   ])("segunda tentativa falha (%s): segue a entrega direta, sem erro e sem salvar", async (_n, impl) => {
     const pedirDeNovo = vi.fn(impl);
-    const r = await concluirPonte({ temIdentidade: false, raw: `Aqui vai.\n[PROMPT-PONTE]\n${BLOCO_PLANNER.slice(0, 200)}`, pedirDeNovo });
+    const r = await concluirPonte({ raw: `Aqui vai.\n[PROMPT-PONTE]\n${BLOCO_PLANNER.slice(0, 200)}`, pedirDeNovo });
     expect(pedirDeNovo).toHaveBeenCalledTimes(1);
     expect(r.ponte).toBeNull();
     expect(r.visivel).toBe(`Aqui vai.\n\n${PONTE_FRASE_DIRETA}`);
@@ -311,7 +384,7 @@ describe("fechamento da resposta", () => {
   });
   it("sem bloco, nada muda na resposta", async () => {
     const pedirDeNovo = vi.fn();
-    const r = await concluirPonte({ temIdentidade: false, raw: "Proponho este título. Aprova?", pedirDeNovo });
+    const r = await concluirPonte({ raw: "Proponho este título. Aprova?", pedirDeNovo });
     expect(r).toEqual({ visivel: "Proponho este título. Aprova?", acrescimo: "", ponte: null, tentouDeNovo: false });
     expect(pedirDeNovo).not.toHaveBeenCalled();
   });

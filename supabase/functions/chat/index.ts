@@ -12,7 +12,7 @@ import { SOFIA_NOVA_PROMPT } from "./sofia-nova-prompt.ts";
 import { streamChatCompletion } from "npm:@lovable.dev/ai-gateway@0.3.7";
 import type {} from "../_shared/ai-gateway/models.d.ts";
 import { contaDeTestePonte } from "../_shared/ponte-teste.ts";
-import { concluirPonte, historicoSemPonte, ponteAtiva, ponteMarca, PonteStreamFilter, PONTE_INSTRUCOES, PONTE_PEDIDO_DE_NOVO } from "../_shared/prompt-ponte.ts";
+import { concluirPonte, historicoSemPonte, ponteAtiva, ponteContextoNome, ponteMarca, PonteStreamFilter, PONTE_INSTRUCOES, PONTE_PEDIDO_DE_NOVO } from "../_shared/prompt-ponte.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -3329,7 +3329,7 @@ Deno.serve(async (req) => {
     // Check subscription status
     const { data: profile } = await userClient
       .from("profiles")
-      .select("subscription_status, access_until, is_admin, company_name, niche, target_audience")
+      .select("subscription_status, access_until, is_admin, company_name, niche, target_audience, name")
       .eq("id", userId)
       .single();
     // SECURITY: acesso encerrado não envia mensagens novas.
@@ -3391,7 +3391,6 @@ Deno.serve(async (req) => {
     // Desligado, nada muda: mesmo prompt e mesma transmissão. O limite de resposta é o mesmo nos dois casos.
     const ponteOn = ponteAtiva(Deno.env.get("PROMPT_PONTE"), profile?.is_admin === true, agent_id, contaDeTestePonte(claimsData.claims.email));
     if (ponteOn) systemPromptBase += PONTE_INSTRUCOES;
-    let temIdentidade = false;
 
     // Verify session belongs to this user, to this robot and to this project
     const sessionCheck = await fetch(
@@ -3457,6 +3456,8 @@ Deno.serve(async (req) => {
 
     // Build context from previous agents — sempre server-side, escopado por projeto e usuário.
     let contextSection = "";
+    // Com o prompt-ponte ligado, a especialista sabe o primeiro nome da aluna (vai na frase antes do cartão e no texto).
+    if (ponteOn) contextSection += ponteContextoNome(profile?.name);
     let projectTrilha: string | null = null;
     if (project_id) {
       // SECURITY: Scope project lookup to the authenticated caller to prevent IDOR
@@ -3490,7 +3491,6 @@ Deno.serve(async (req) => {
           const rawId = String(out.agent_id ?? "").replace(/[^a-zA-Z0-9_-]/g, "");
           const safeName = rawId ? rawId.charAt(0).toUpperCase() + rawId.slice(1) : "Agente";
           const safeSummary = String(out.summary ?? "").slice(0, MAX_SUMMARY_LENGTH);
-          if (rawId === "alice" && safeSummary.trim()) temIdentidade = true;
           contextSection += `[${safeName}]\n${safeSummary}\n\n`;
         }
         contextSection += "---\n";
@@ -4001,7 +4001,7 @@ Deno.serve(async (req) => {
           try {
             const fim = await concluirPonte({
               raw: fullResponse,
-              temIdentidade,
+              nomeAluna: profile?.name,
               pedirDeNovo: pedirPonteDeNovo,
             });
             let visivel = fim.visivel;

@@ -139,45 +139,64 @@ export function semTravessao(text: string): string {
 
 export type Briefing = {
   tipo: TipoEntrega;
+  /** Primeiro nome da aluna e quem ela é, em poucas palavras: abrem o texto em primeira pessoa. */
+  nome: string;
+  quemSou: string;
+  caso: string;
   titulo: string;
   subtitulo: string;
-  tema: string;
   paraQuem: string;
-  problema: string;
-  resultado: string;
-  autora: string;
-  /** Só os títulos dos capítulos, páginas, modelos ou abas, na ordem. */
+  ajuda: string;
+  formato: string;
+  total: string;
+  cores: string;
+  fontes: string;
+  estilo: string;
+  rodape: string;
+  /** Capítulos, páginas, modelos ou abas, na ordem: número, título e uma linha curta. Nunca o texto pronto. */
   itens: string[];
-  tamanho: string;
+  /** Itens que são o coração do produto e já foram definidos na conversa, uma linha cada. */
+  definidosTitulo: string;
+  definidos: string[];
   preferencias: string;
-  identidade: string;
 };
 
-type Campo = Exclude<keyof Briefing, "itens"> | "lista";
+type Campo = Exclude<keyof Briefing, "itens" | "definidos" | "definidosTitulo"> | "lista" | "definidos";
 const CAMPOS: [Campo, RegExp][] = [
   ["tipo", /^TIPO( DE MATERIAL)?$/],
+  ["nome", /^(NOME|PRIMEIRO NOME|NOME DA (ALUNA|AUTORA))$/],
+  ["quemSou", /^(QUEM SOU|QUEM E|AUTORA|QUEM E A AUTORA)$/],
+  ["caso", /^CASO( REAL)?$/],
   ["subtitulo", /^SUBTITULO$/],
   ["titulo", /^TITULO$/],
-  ["tema", /^TEMA$/],
   ["paraQuem", /^PARA QUEM( E)?$/],
-  ["problema", /^PROBLEMA( QUE RESOLVE)?$/],
-  ["resultado", /^(RESULTADO|O QUE A LEITORA CONSEGUE)$/],
-  ["autora", /^(AUTORA|QUEM E A AUTORA)$/],
-  ["lista", /^(LISTA|CAPITULOS|PAGINAS|MODELOS|ABAS)( NA ORDEM)?$/],
-  ["tamanho", /^TAMANHO( APROXIMADO)?$/],
+  ["ajuda", /^(AJUDA A|AJUDA|O QUE AJUDA|RESULTADO)$/],
+  ["formato", /^(FORMATO|TAMANHO DA PAGINA|TAMANHO E USO)$/],
+  ["total", /^(TOTAL|TOTAL DE PAGINAS|NUMERO DE PAGINAS|TAMANHO( APROXIMADO)?)$/],
+  ["cores", /^CORES$/],
+  ["fontes", /^FONTES?$/],
+  ["estilo", /^ESTILO( VISUAL)?$/],
+  ["rodape", /^RODAPE$/],
+  ["lista", /^(LISTA|ESTRUTURA|CAPITULOS|PAGINAS|MODELOS|ABAS)( NA ORDEM)?$/],
+  ["definidos", /^(ITENS )?JA DEFINID[OA]S?$/],
   ["preferencias", /^PREFERENCIAS( E RESTRICOES)?$/],
-  ["identidade", /^IDENTIDADE( VISUAL)?$/],
 ];
 const LIMITE: Record<Campo, number> = {
-  tipo: 60, titulo: 160, subtitulo: 200, tema: 400, paraQuem: 400, problema: 400, resultado: 400,
-  autora: 900, lista: 20000, tamanho: 200, preferencias: 600, identidade: 700,
+  tipo: 60, nome: 40, quemSou: 220, caso: 400, titulo: 160, subtitulo: 200, paraQuem: 300, ajuda: 400,
+  formato: 220, total: 40, cores: 500, fontes: 220, estilo: 220, rodape: 160, lista: 20000, definidos: 8000, preferencias: 400,
 };
+const VARIAS_LINHAS: Campo[] = ["lista", "definidos", "cores", "fontes"];
 export const PONTE_MAX_ITENS = 40;
 export const PONTE_MAX_TITULO = 110;
+/** Linha curta de cada item: cerca de 25 palavras. O que passar é cortado. */
+export const PONTE_MAX_PALAVRAS_LINHA = 28;
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const limpo = (s: string) => semTravessao(s.replace(/\*\*|__|`/g, "")).replace(/[ \t]+/g, " ").trim();
-const vazio = (s: string) => !s || /^(n[aã]o (foi )?(definid|decidid|informad|h[aá])|nenhum|sem (prefer|restri)|n\/a|-+$)/i.test(s);
+const vazio = (s: string) => !s || /^(vazio|n[aã]o (foi |foram )?(definid|decidid|informad|contou|h[aá])|nenhum|sem (prefer|restri)|n\/a|-+$)/i.test(s);
+const semPontoFinal = (s: string) => s.replace(/[\s.,;:]+$/, "");
+const maiuscula = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+const minuscula = (s: string) => (/^[A-ZÀ-Ú][a-zà-ú]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 
 function campoDaLinha(line: string): { campo: Campo; resto: string } | null {
   const m = /^[\s>*#_-]*([A-Za-zÀ-ú ]{3,32}?)[\s*_]*:[\s*_]*(.*)$/.exec(line);
@@ -187,12 +206,24 @@ function campoDaLinha(line: string): { campo: Campo; resto: string } | null {
   return achado ? { campo: achado[0], resto: m[2] } : null;
 }
 
-// De cada linha da lista fica só o título: uma descrição depois dele é descartada.
-function soTitulo(s: string): string {
+// Corta em N palavras, sem deixar pontuação nem palavra de ligação sobrando no fim.
+function cortarPalavras(s: string, max: number): string {
+  const palavras = s.split(/\s+/).filter(Boolean);
+  if (palavras.length <= max) return semPontoFinal(s.trim());
+  const ficam = palavras.slice(0, max);
+  while (ficam.length > 1 && /^(e|ou|de|do|da|dos|das|com|para|por|em|no|na|que|a|o|um|uma)[,;:]?$/i.test(ficam[ficam.length - 1])) ficam.pop();
+  return semPontoFinal(ficam.join(" "));
+}
+
+// De cada linha da lista ficam o título e UMA linha curta dizendo o que entra ali. Texto pronto não passa.
+function tituloELinha(s: string): string {
   const t = limpo(s);
-  if (t.length <= PONTE_MAX_TITULO) return t;
-  const corte = t.slice(15, PONTE_MAX_TITULO).search(/[.:;!?](\s|$)/);
-  return (corte >= 0 ? t.slice(0, 15 + corte) : t.slice(0, PONTE_MAX_TITULO)).trim();
+  const dois = t.indexOf(": ");
+  if (dois > 0 && dois <= PONTE_MAX_TITULO) {
+    const linha = cortarPalavras(t.slice(dois + 2), PONTE_MAX_PALAVRAS_LINHA);
+    return linha ? `${t.slice(0, dois)}: ${linha}` : t.slice(0, dois);
+  }
+  return cortarPalavras(t, PONTE_MAX_PALAVRAS_LINHA + 4);
 }
 
 function tipoDoTexto(s: string): TipoEntrega | null {
@@ -204,9 +235,11 @@ function tipoDoTexto(s: string): TipoEntrega | null {
   return null;
 }
 
+const ITEM_RE = /^\s*(?:(\d{1,3}(?:\s*(?:a|e|at[eé]|-)\s*\d{1,3})?)\s*[.)\-:]|[-•*])\s*(.+)$/i;
+
 /**
  * Lê os campos do bloco. Devolve null quando não é um briefing válido (sem título ou com menos de
- * dois itens na lista). Da lista entram SOMENTE os títulos: texto de capítulo e campos detalhados não passam.
+ * dois itens na lista). Da lista entram o título e uma linha curta de cada item: o que passar é cortado.
  */
 export function lerBriefing(corpo: string): Briefing | null {
   const bruto: Partial<Record<Campo, string[]>> = {};
@@ -218,64 +251,69 @@ export function lerBriefing(corpo: string): Briefing | null {
       (bruto[atual] ??= []).push(c.resto);
     } else if (atual) bruto[atual]!.push(line);
   }
+  const linhas = (c: Campo) => (bruto[c] ?? []).map((l) => limpo(l.replace(/^\s*[-•*]\s*/, ""))).filter(Boolean);
   const texto = (c: Campo) => {
-    const v = limpo((bruto[c] ?? []).map((l) => l.trim()).filter(Boolean).join(c === "lista" || c === "identidade" || c === "autora" ? "\n" : " ")).slice(0, LIMITE[c]).trim();
+    const v = linhas(c).join(VARIAS_LINHAS.includes(c) ? ", " : " ").slice(0, LIMITE[c]).trim();
     return vazio(v) ? "" : v;
   };
   const itens: string[] = [];
   for (const line of bruto.lista ?? []) {
-    const m = /^\s*(?:\d{1,2}\s*[.)\-:]|[-•*])\s*(.+)$/.exec(line) ?? /^\s*((?:cap[ií]tulo|p[aá]ginas?|modelo|aba)\s+\d.*)$/i.exec(line);
-    const t = m ? soTitulo(m[1]) : "";
-    if (t && itens.length < PONTE_MAX_ITENS) itens.push(t);
+    if (itens.length >= PONTE_MAX_ITENS) break;
+    const m = ITEM_RE.exec(line);
+    const solto = m ? null : /^\s*((?:cap[ií]tulo|p[aá]ginas?|modelo|aba)\s+\d.*)$/i.exec(line);
+    const t = m ? tituloELinha(m[2]) : solto ? tituloELinha(solto[1]) : "";
+    if (!t) continue;
+    const rotulo = m?.[1] ? m[1].replace(/\s*(?:-|at[eé])\s*/i, " a ").replace(/\s+/g, " ") : String(itens.length + 1);
+    itens.push(solto ? t : `${rotulo}. ${t}`);
   }
-  const titulo = texto("titulo");
+  // Já definidos: a primeira linha é o nome do grupo; cada item, uma linha.
+  const [cabeca = "", ...resto] = bruto.definidos ?? [];
+  const definidos: string[] = [];
+  for (const line of resto) {
+    const m = ITEM_RE.exec(line);
+    const t = m ? cortarPalavras(limpo(m[1] ? `${m[1]}. ${m[2]}` : m[2]), PONTE_MAX_PALAVRAS_LINHA) : "";
+    if (t && definidos.length < PONTE_MAX_ITENS) definidos.push(t);
+  }
+  const definidosTitulo = vazio(limpo(cabeca)) ? "" : semPontoFinal(limpo(cabeca)).slice(0, 120);
+  const titulo = texto("titulo").replace(/["“”]/g, "");
   if (!titulo || itens.length < 2) return null;
+  // No máximo duas fontes.
+  const fontes = vazio(linhas("fontes").join(" ")) ? "" : linhas("fontes").flatMap((l) => l.split(/\s*;\s*/)).filter(Boolean).slice(0, 2).map(semPontoFinal).join(", ").slice(0, LIMITE.fontes);
   return {
-    tipo: tipoDoTexto(texto("tipo")) ?? tipoDoTexto(`${titulo} ${texto("subtitulo")} ${texto("tema")}`) ?? "ebook",
-    titulo, subtitulo: texto("subtitulo"), tema: texto("tema"), paraQuem: texto("paraQuem"), problema: texto("problema"),
-    resultado: texto("resultado"), autora: texto("autora"), itens, tamanho: texto("tamanho"),
-    preferencias: texto("preferencias"), identidade: texto("identidade"),
+    tipo: tipoDoTexto(texto("tipo")) ?? tipoDoTexto(`${titulo} ${texto("subtitulo")}`) ?? "ebook",
+    nome: texto("nome").split(/\s+/)[0] ?? "", quemSou: texto("quemSou"), caso: texto("caso"),
+    titulo, subtitulo: texto("subtitulo").replace(/["“”]/g, ""), paraQuem: texto("paraQuem"), ajuda: texto("ajuda"),
+    formato: texto("formato"), total: texto("total"), cores: texto("cores"), fontes, estilo: texto("estilo"), rodape: texto("rodape"),
+    itens, definidosTitulo, definidos: definidos.length ? definidos : [], preferencias: texto("preferencias"),
   };
 }
 
-export const IDENTIDADE_PADRAO = `IDENTIDADE VISUAL (PROVISÓRIA)
-A autora ainda não definiu a identidade visual dela. Use este padrão provisório e avise, na sua resposta, que as cores e as fontes são provisórias e podem ser trocadas depois:
-- Vinho: #7A2E43
-- Vinho profundo: #4F1D2C
-- Marfim (fundo): #FBF6F3
-- Rosé: #C98B86
-- Dourado (detalhes): #B8925A
-- Texto: #3D2A2E
-- Fonte dos títulos: Cormorant Garamond
-- Fonte do texto: Montserrat`;
+// Sem cores da Alice nem da conversa: padrão provisório, com a função de cada cor e o aviso.
+export const IDENTIDADE_PADRAO = `- Cores (provisórias): vinho #7A2E43 como cor principal, vinho profundo #4F1D2C nos títulos de destaque, marfim #FBF6F3 como fundo, rosé #C98B86 como cor de apoio, dourado #B8925A só nos detalhes, texto em #3D2A2E
+- Fontes (provisórias): Cormorant Garamond nos títulos, Montserrat no texto
+- Ainda não defini a minha identidade visual. Use esse padrão provisório e me avise, na sua resposta, que as cores e as fontes são provisórias e podem ser trocadas depois`;
+
+const MATERIAL: Record<TipoEntrega, string> = {
+  ebook: "um e-book completo, pronto para vender, em PDF",
+  planner: "um planner digital completo, pronto para vender, em PDF",
+  template: "um conjunto de templates completo, pronto para vender, em PDF",
+  planilha: "uma planilha completa, pronta para vender, com as fórmulas funcionando e um guia de uso em PDF",
+};
 
 // Pedido ao Muse, fixo do sistema: é ele quem escreve o conteúdo.
 const PEDIDO: Record<TipoEntrega, string> = {
-  ebook: "Você vai escrever e montar um e-book completo, pronto para vender, a partir deste briefing. O conteúdo ainda não está escrito: escreva o texto completo de cada capítulo, seguindo os títulos abaixo, na ordem, com explicações práticas, exemplos e exercícios quando fizer sentido. Depois monte o material final.",
-  planner: "Você vai criar e montar um planner completo, pronto para vender, a partir deste briefing. O conteúdo ainda não está escrito: crie cada página, seguindo os títulos abaixo, na ordem, com os campos que a pessoa preenche e as instruções de uso, e com explicações práticas, exemplos e exercícios quando fizer sentido. Depois monte o material final.",
-  template: "Você vai criar e montar um conjunto de templates completo, pronto para vender, a partir deste briefing. O conteúdo ainda não está escrito: crie cada modelo, seguindo os títulos abaixo, na ordem, com o texto pronto, os campos que a pessoa troca e as instruções de uso, e com explicações práticas e exemplos quando fizer sentido. Depois monte o material final.",
-  planilha: "Você vai criar e montar uma planilha completa, pronta para vender, a partir deste briefing. O conteúdo ainda não está escrito: crie cada aba, seguindo os títulos abaixo, na ordem, com as colunas, as células que a pessoa preenche e as fórmulas funcionando, e escreva as instruções de uso com explicações práticas e exemplos. Depois monte o material final.",
+  ebook: "O conteúdo ainda não está escrito: escreva o texto completo de cada capítulo, seguindo a estrutura acima, na ordem, com explicações práticas, exemplos e exercícios quando fizer sentido. Depois monte o material final.",
+  planner: "O conteúdo ainda não está escrito: crie cada página, seguindo a estrutura acima, na ordem, com os campos que a pessoa preenche e as instruções de uso, e com explicações práticas, exemplos e exercícios quando fizer sentido. Depois monte o material final.",
+  template: "O conteúdo ainda não está escrito: crie cada modelo, seguindo a estrutura acima, na ordem, com o texto pronto, os campos que a pessoa troca e as instruções de uso, e com explicações práticas e exemplos quando fizer sentido. Depois monte o material final.",
+  planilha: "O conteúdo ainda não está escrito: crie cada aba, seguindo a estrutura acima, na ordem, com as colunas, as células que a pessoa preenche e as fórmulas funcionando, e escreva as instruções de uso com explicações práticas e exemplos. Depois monte o material final.",
 };
 
-const LISTA_TITULO: Record<TipoEntrega, string> = {
-  ebook: "CAPÍTULOS, NESTA ORDEM",
-  planner: "PÁGINAS, NESTA ORDEM",
-  template: "MODELOS, NESTA ORDEM",
-  planilha: "ABAS, NESTA ORDEM",
-};
-
-const PARTES_FIXAS = `TOM E LINGUAGEM
-- Português brasileiro.
-- Tom de amiga acolhedora, com frases curtas.
+const REGRAS_DE_ESCRITA = `Regras de escrita:
+- Português brasileiro, tom de amiga acolhedora, frases curtas.
 - Trate a leitora por "você", no feminino.
-- Nunca chame a leitora de "mãe" como vocativo. Fale pelo problema dela ou direto com "você".
+- Nunca chame a leitora de "mãe" como vocativo. Fale pelo problema dela ou direto com "você". No nome do produto e na descrição do público a palavra pode aparecer.
 - Sem promessa de faturamento, de prazo ou de resultado garantido.
-- Não use travessão longo. Use vírgula, ponto ou dois-pontos.
-
-O QUE VOCÊ CRIA E O QUE VOCÊ PERGUNTA
-- Você tem liberdade para escrever o conteúdo sobre o tema.
-- Não invente fatos sobre a autora, casos, depoimentos, números, estatísticas nem resultados. Se faltar um dado desses, pergunte para mim antes de escrever.
-- Em tema de saúde, dinheiro ou lei, evite afirmação sem fonte e sinalize, no próprio texto, o que a autora precisa revisar.`;
+- Não use travessão longo. Use vírgula, ponto ou dois-pontos.`;
 
 const ENTREGA: Record<TipoEntrega, string> = {
   ebook: "- Entregue o e-book em PDF.",
@@ -284,35 +322,52 @@ const ENTREGA: Record<TipoEntrega, string> = {
   planilha: "- Entregue o arquivo de planilha, com as fórmulas funcionando, e também um guia de uso em PDF.",
 };
 
-/** Monta o texto que a aluna copia: campos do briefing mais as partes fixas, que o sistema garante. */
-export function montarPromptPonte(input: { briefing: Briefing; temIdentidade: boolean }): string {
+/** Monta o texto que a aluna copia, em primeira pessoa: o que ela decidiu mais as partes fixas, que o sistema garante. */
+export function montarPromptPonte(input: { briefing: Briefing }): string {
   const b = input.briefing;
-  const linha = (rotulo: string, valor: string) => (valor ? `${rotulo}: ${valor}` : "");
-  const material = [
-    "O MATERIAL",
-    `Tipo: ${TIPO_LABEL[b.tipo]}`,
-    linha("Título", b.titulo),
-    linha("Subtítulo", b.subtitulo),
-    linha("Tema", b.tema),
-    linha("Para quem é", b.paraQuem),
-    linha("Problema que resolve", b.problema),
-    linha("O que a leitora consegue com ele", b.resultado),
+  const frase = (s: string) => `${semPontoFinal(s)}.`;
+  const quem = semPontoFinal(b.quemSou.replace(/^(eu\s+)?sou\s+(a\s+\S+,\s*)?/i, ""));
+  const abertura = b.nome
+    ? `Oi! Sou a ${b.nome}${quem ? `, ${minuscula(quem)},` : ""} e quero que você crie para mim ${MATERIAL[b.tipo]}.`
+    : `Oi! ${quem ? `Sou ${minuscula(quem)} e quero` : "Quero"} que você crie para mim ${MATERIAL[b.tipo]}.`;
+  const paraQuem = semPontoFinal(b.paraQuem.replace(/^([eé]\s+)?para\s+/i, ""));
+  const ajuda = semPontoFinal(b.ajuda.replace(/^(el[ea]\s+)?(ajuda\s+)?(a\s+)?/i, ""));
+  const produto = [
+    `O produto se chama "${b.titulo}${b.subtitulo ? `: ${semPontoFinal(b.subtitulo)}` : ""}".`,
+    paraQuem ? `É para ${minuscula(paraQuem)}.` : "",
+    ajuda ? `Ele ajuda a ${minuscula(ajuda)}.` : "",
+  ].filter(Boolean).join(" ");
+  const formato = [
+    b.formato ? `- ${semPontoFinal(b.formato)}` : "",
+    b.cores
+      ? `- Cores: ${semPontoFinal(b.cores)}\n- Fontes: ${b.fontes || "escolha no máximo duas, uma para os títulos e uma para o texto, bem legíveis"}`
+      : IDENTIDADE_PADRAO,
+    b.estilo ? `- ${maiuscula(semPontoFinal(b.estilo))}` : "",
+    b.rodape ? `- Rodapé: ${semPontoFinal(b.rodape)}` : "",
+    b.preferencias ? `- Pedidos meus: ${semPontoFinal(b.preferencias)}` : "",
   ].filter(Boolean).join("\n");
-  const extras = [linha("Tamanho aproximado", b.tamanho), linha("Preferências e restrições da autora", b.preferencias)].filter(Boolean).join("\n");
-  // Identidade só vale quando a etapa da Alice existe e o campo traz cor em hexadecimal; senão, padrão provisório.
-  const identidade = input.temIdentidade && /#[0-9a-f]{6}\b/i.test(b.identidade) ? `IDENTIDADE VISUAL\n${b.identidade}` : IDENTIDADE_PADRAO;
+  const total = b.total ? (/^\d+$/.test(b.total) ? `${b.total} páginas` : semPontoFinal(b.total)) : "";
+  const definidosTitulo = !b.definidosTitulo ? "Itens já definidos" : /j[aá] definid/i.test(b.definidosTitulo) ? b.definidosTitulo : `${b.definidosTitulo} (já definido)`;
   return [
-    `PEDIDO\n${PEDIDO[b.tipo]}`,
-    material,
-    b.autora ? `QUEM É A AUTORA\n${b.autora}` : "QUEM É A AUTORA\nPergunte para mim quem é a autora antes de escrever sobre ela.",
-    `${LISTA_TITULO[b.tipo]}\n${b.itens.map((t, i) => `${i + 1}. ${t}`).join("\n")}`,
-    extras ? `TAMANHO E PREFERÊNCIAS\n${extras}` : "",
-    identidade,
-    PARTES_FIXAS,
+    abertura,
+    produto,
+    b.caso ? `Um caso real meu, que você pode usar: ${frase(b.caso)}` : "",
+    `Formato e identidade:\n${formato}`,
+    `Estrutura, nesta ordem${total ? `, ${total}` : ""}:\n${b.itens.join("\n")}`,
+    b.definidos.length ? `${definidosTitulo}:\n${b.definidos.map((d) => `- ${d}`).join("\n")}` : "",
     [
-      "ENTREGA FINAL",
+      "O que eu preciso de você:",
+      `- ${PEDIDO[b.tipo]}`,
+      `- Você tem liberdade para escrever o conteúdo sobre o tema.${b.definidos.length ? " O que já está definido acima, mantenha." : ""}`,
+      "- Não invente fatos sobre mim, casos, depoimentos, números, estatísticas nem resultados. Se faltar um dado desses, me pergunte antes de escrever.",
+      "- Em tema de saúde, dinheiro ou lei, evite afirmação sem fonte e sinalize, no próprio texto, o que eu preciso revisar.",
+    ].join("\n"),
+    REGRAS_DE_ESCRITA,
+    [
+      "Entrega:",
       ENTREGA[b.tipo],
       "- Antes de me entregar, faça uma conferência visual de todas as páginas do PDF: nenhum texto pode encostar no rodapé nem sair da margem. Corrija o que encontrar e confira de novo.",
+      "- Se alguma página ficar apertada, divida em duas em vez de diminuir a letra.",
       "- Entregue a capa separada, em imagem.",
     ].join("\n"),
   ].filter(Boolean).join("\n\n");
@@ -344,10 +399,30 @@ export function historicoSemPonte(content: string): string {
 // Mensagem que o botão "Prefiro receber aqui dentro" envia em nome da aluna.
 export const PONTE_MENSAGEM_DIRETA = "Prefiro receber aqui dentro. Pode escrever o material aqui na conversa, a partir do título e da lista que aprovei.";
 
-export const PONTE_FRASE_PRONTA = "Seu material está desenhado. O texto para colar no seu Muse está logo abaixo.";
+// Frase que aparece antes do cartão. A especialista escreve a dela; esta entra quando ela não escreveu nenhuma.
+const DESENHADO: Record<TipoEntrega, [string, string]> = {
+  ebook: ["Seu e-book está desenhado", "o PDF"],
+  planner: ["Seu planner está desenhado", "o PDF"],
+  template: ["Seu material está desenhado", "o PDF"],
+  planilha: ["Sua planilha está desenhada", "a planilha"],
+};
+export function ponteFrasePronta(b: Pick<Briefing, "tipo" | "nome">): string {
+  const [inicio, o] = DESENHADO[b.tipo];
+  return `${inicio}${b.nome ? `, ${b.nome}` : ""}. Agora copia o texto abaixo e cola no seu Muse. Ele monta ${o} com as suas cores e a sua estrutura. Se travar em alguma parte, volta aqui que eu te ajudo.`;
+}
 export const PONTE_FRASE_DIRETA = "Vamos seguir por aqui: eu escrevo o material com você nesta conversa. Posso começar?";
 
-export const PONTE_PEDIDO_DE_NOVO = `O bloco do prompt-ponte da sua última resposta veio incompleto ou fora do formato e não foi mostrado à aluna. Gere agora SOMENTE o bloco, entre [PROMPT-PONTE] e [/PROMPT-PONTE], sem nenhuma frase antes ou depois, com os campos TIPO, TÍTULO, SUBTÍTULO, TEMA, PARA QUEM, PROBLEMA, RESULTADO, AUTORA, LISTA (numerada, só os títulos, pelo menos 2), TAMANHO, PREFERÊNCIAS e IDENTIDADE VISUAL, cada um na própria linha. Termine com [/PROMPT-PONTE].`;
+/** Primeiro nome da aluna, do cadastro, para o contexto da especialista (só com o prompt-ponte ligado). */
+export function primeiroNome(name: unknown): string {
+  const n = typeof name === "string" ? name.replace(/[^\p{L}\s'-]/gu, " ").trim().split(/\s+/)[0] ?? "" : "";
+  return n.length >= 2 && n.length <= 30 ? n[0].toUpperCase() + n.slice(1) : "";
+}
+export function ponteContextoNome(name: unknown): string {
+  const n = primeiroNome(name);
+  return n ? `\n\n---\nNOME DA ALUNA: ${n}\n---\n` : "";
+}
+
+export const PONTE_PEDIDO_DE_NOVO = `O bloco do prompt-ponte da sua última resposta veio incompleto ou fora do formato e não foi mostrado à aluna. Gere agora SOMENTE o bloco, entre [PROMPT-PONTE] e [/PROMPT-PONTE], sem nenhuma frase antes ou depois, com os campos TIPO, NOME, QUEM SOU, CASO, TÍTULO, SUBTÍTULO, PARA QUEM, AJUDA A, FORMATO, TOTAL, CORES, FONTES, ESTILO, RODAPÉ, LISTA (numerada, título e uma linha curta por item, pelo menos 2), JÁ DEFINIDOS e PREFERÊNCIAS, cada um na própria linha. Termine com [/PROMPT-PONTE].`;
 
 export type PonteConcluida = {
   /** Texto da resposta para salvar e mostrar, sem bloco. */
@@ -365,7 +440,8 @@ export type PonteConcluida = {
  */
 export async function concluirPonte(input: {
   raw: string;
-  temIdentidade: boolean;
+  /** Nome do cadastro: entra quando a especialista não preencheu o campo NOME. */
+  nomeAluna?: unknown;
   pedirDeNovo: (visivel: string) => Promise<string>;
 }): Promise<PonteConcluida> {
   const primeira = extrairPonte(input.raw);
@@ -385,9 +461,11 @@ export async function concluirPonte(input: {
     const acrescimo = primeira.visivel ? `\n\n${PONTE_FRASE_DIRETA}` : PONTE_FRASE_DIRETA;
     return { visivel: primeira.visivel + acrescimo, acrescimo, ponte: null, tentouDeNovo };
   }
-  const texto = montarPromptPonte({ briefing, temIdentidade: input.temIdentidade });
-  const acrescimo = primeira.visivel ? "" : PONTE_FRASE_PRONTA;
-  return { visivel: primeira.visivel || PONTE_FRASE_PRONTA, acrescimo, ponte: { tipo: briefing.tipo, texto }, tentouDeNovo };
+  if (!briefing.nome) briefing = { ...briefing, nome: primeiroNome(input.nomeAluna) };
+  const texto = montarPromptPonte({ briefing });
+  const pronta = ponteFrasePronta(briefing);
+  const acrescimo = primeira.visivel ? "" : pronta;
+  return { visivel: primeira.visivel || pronta, acrescimo, ponte: { tipo: briefing.tipo, texto }, tentouDeNovo };
 }
 
 // ---------- Instruções acrescentadas ao prompt da especialista (só com o prompt-ponte ligado) ----------
@@ -398,13 +476,20 @@ export const PONTE_INSTRUCOES = `
 
 Esta seção tem prioridade sobre a ordem das etapas descrita acima.
 
-O que muda: você NÃO escreve o material nesta conversa. Você decide com a aluna O QUE o material é, e entrega um prompt-ponte: um briefing curto que ela copia e cola no Muse dela (o assistente de IA dela). É o Muse que escreve o conteúdo e monta o material final. O app mostra o briefing num cartão com botão de copiar.
+O que muda: você NÃO escreve o material nesta conversa. Você decide com a aluna O QUE o material é, e entrega um prompt-ponte: um briefing curto que ela copia e cola no Muse dela (o assistente de IA dela). É o Muse que escreve o conteúdo e monta o material final. Você preenche os campos; o app monta o texto final em primeira pessoa, como a aluna falando com o Muse dela, e mostra num cartão com botão de copiar.
 
 Como a conversa anda agora:
 
 1. Feche o recorte como na ETAPA 1, uma pergunta por vez, pulando o que já está respondido no contexto do projeto ou na conversa (nome do produto, público, problema, promessa, preço, tom, cores). Não pergunte de novo o que já foi decidido.
 
-2. Proponha o título, o subtítulo e a lista ordenada de capítulos (e-book), páginas (planner), modelos (template) ou abas (planilha). SOMENTE OS TÍTULOS, um por linha, com o tamanho aproximado do material. Não escreva promessa, pontos, campos nem texto de cada item.
+2. Proponha TUDO JUNTO, numa resposta só, para ela aprovar ou trocar, sem virar interrogatório:
+- o título e o subtítulo;
+- a lista ordenada de capítulos (e-book), páginas (planner), modelos (template) ou abas (planilha): cada item com o TÍTULO E UMA LINHA CURTA dizendo o que entra ali (até 25 palavras). Páginas repetidas podem ser agrupadas, como "5 a 11. Uma página por dia, com a missão do dia e os blocos de manhã, tarde e noite";
+- o tamanho da página e o uso (imprimir, usar no celular ou os dois);
+- o número aproximado de páginas;
+- o estilo visual em poucas palavras;
+- o texto do rodapé.
+Você sugere cada um a partir do que ela já contou; ela só confirma ou troca. Não escreva o texto dos capítulos nem das páginas.
 
 3. Ajuste com ela o que ela pedir e pergunte se aprova a lista.
 
@@ -412,42 +497,53 @@ Como a conversa anda agora:
 
 5. Antes do prompt-ponte você NÃO pede material da autora, NÃO escreve capítulos, páginas, modelos ou abas, NÃO faz checagem final e NÃO fala de montagem. As ETAPAS 3 a 6 ficam para o caso do item 8.
 
-6. Depois do bloco, escreva só isto: "Se preferir que eu escreva o material aqui dentro, toque em Prefiro receber aqui dentro. Quando terminar, você pode clicar em Concluir esta etapa."
+6. Na resposta em que gera o bloco, escreva ANTES dele só uma frase curta com o primeiro nome da aluna, neste modelo: "Seu planner está desenhado, Marina. Agora copia o texto abaixo e cola no seu Muse. Ele monta o PDF com as suas cores e a sua estrutura. Se travar em alguma parte, volta aqui que eu te ajudo." Troque "planner" pelo tipo do material e use o nome dela (NOME DA ALUNA, no contexto; se não souber o nome, escreva sem nome). NÃO diga que leva poucos minutos, que é rápido nem quanto tempo demora. Depois do bloco, não escreva nada.
 
-7. Se depois do prompt ela pedir para mudar algo (título, um capítulo, a ordem, o público), ajuste, confirme em uma frase o que mudou e gere o bloco de novo, completo e atualizado.
+7. Se depois do prompt ela pedir para mudar algo (título, um capítulo, a ordem, o público, as cores), ajuste, confirme em uma frase o que mudou e gere o bloco de novo, completo e atualizado.
 
 8. Se ela disser que prefere receber aqui dentro, siga a partir da ETAPA 3 como você sempre fez: escreva o material nesta conversa, uma parte por vez, a partir do título e da lista aprovados. Não refaça o recorte, não reapresente a estrutura e não gere o bloco de novo, a não ser que ela peça o prompt atualizado.
 
-Formato do bloco. Os dois delimitadores ficam cada um sozinho na própria linha, sem negrito e fora de bloco de código. Antes do bloco, no máximo 1 frase. Cada campo começa na própria linha, com o nome em maiúsculas e dois-pontos:
+Formato do bloco. Os dois delimitadores ficam cada um sozinho na própria linha, sem negrito e fora de bloco de código. Cada campo começa na própria linha, com o nome em maiúsculas e dois-pontos:
 
 [PROMPT-PONTE]
 TIPO: e-book, planner, template ou planilha (só um)
+NOME: o primeiro nome da aluna
+QUEM SOU: quem ela é, em poucas palavras, como ela diria depois de "Sou a Marina," (ex.: professora de educação infantil). Só o que ela contou.
+CASO: um caso real que ela contou, em 1 ou 2 linhas, em primeira pessoa
 TÍTULO: o título aprovado
 SUBTÍTULO: o subtítulo aprovado
-TEMA: o assunto do material, em uma frase
 PARA QUEM: quem vai usar, com o recorte fechado
-PROBLEMA: o problema único que o material resolve
-RESULTADO: o que a leitora consegue com ele
-AUTORA: quem é a autora, em até 4 linhas, só com o que ela contou. Se ela contou um caso real dela, inclua em 1 ou 2 linhas.
+AJUDA A: o que o produto ajuda a fazer, completando a frase "Ele ajuda a", em 1 ou 2 linhas
+FORMATO: tamanho da página, orientação e uso (ex.: Tamanho A5, retrato, margens confortáveis para imprimir em casa ou usar no celular)
+TOTAL: número aproximado de páginas (ex.: 18 páginas)
+CORES: cada cor com o nome, o código e a FUNÇÃO dela (ex.: verde sálvia #8FA998 como cor principal, creme #FAF6EF como fundo, terracota suave #C97C5D só nos detalhes, texto em marrom escuro #3E342E)
+FONTES: no máximo duas, uma nos títulos e uma no texto
+ESTILO: o estilo visual em poucas palavras
+RODAPÉ: o texto do rodapé (ex.: "Rotina Leve, por Marina" e o número da página)
 LISTA:
-1. título do primeiro capítulo, página, modelo ou aba
-2. título do segundo
-(todos os títulos aprovados, na ordem, um por linha, só o título)
-TAMANHO: o tamanho aproximado, se foi decidido
+1. Título do primeiro item: uma linha curta dizendo o que entra ali
+2. Título do segundo: uma linha curta
+(todos os itens aprovados, na ordem, um por linha)
+JÁ DEFINIDOS: o nome do grupo (ex.: As missões dos 7 dias, já definidas)
+- Dia 1: uma linha
+- Dia 2: uma linha
 PREFERÊNCIAS: o que ela pediu ou proibiu
-IDENTIDADE VISUAL: cores em hexadecimal, fontes e estilo, copiados da etapa [Alice] do contexto
 [/PROMPT-PONTE]
 
 Regras do bloco:
 
-1. É um briefing, não o material. Não coloque texto de capítulo, parágrafo pronto, campos detalhados, colunas nem fórmulas. Na LISTA, só os títulos.
+1. É um briefing, não o material. Na LISTA, cada item leva o título e UMA linha curta (até 25 palavras) dizendo o que entra ali. Não coloque texto pronto, parágrafo, campos detalhados, colunas nem fórmulas: quem escreve o conteúdo é o Muse, e o sistema corta o que passar.
 
-2. Não invente nada sobre a autora. Se ela não contou, deixe AUTORA só com o nome ou a marca.
+2. JÁ DEFINIDOS só entra quando a conversa definiu de fato os itens que são o coração do produto (as missões de cada dia, os desafios, as abas da planilha), uma linha cada. Se não foram definidos, deixe o campo vazio e não invente: o Muse cria.
 
-3. Se algo não foi decidido (TAMANHO, PREFERÊNCIAS), deixe o campo vazio. Se o contexto não tiver a etapa [Alice], deixe IDENTIDADE VISUAL vazio e não invente cores: o sistema acrescenta uma identidade provisória.
+3. Não invente nada sobre a aluna. Se ela não contou quem é, deixe QUEM SOU vazio. Se não contou um caso, deixe CASO vazio.
 
-4. Não escreva regras de tom, de linguagem nem de entrega em PDF, e não escreva o pedido ao Muse. O sistema acrescenta essas partes fixas.
+4. CORES e FONTES: copie da etapa [Alice] do contexto, dizendo a função de cada cor (principal, fundo, detalhes, texto). Se o contexto não tiver a etapa [Alice], use as cores e as fontes que a aluna disse nesta conversa. Se ela não disse nada, deixe os dois campos vazios e não invente: o sistema acrescenta uma identidade provisória. Nunca mais de duas fontes.
 
-5. Sem promessa de faturamento, prazo ou resultado. Sem travessão. Nunca trate a leitora por "mãe".
+5. Se algo não foi decidido (FORMATO, TOTAL, ESTILO, RODAPÉ, PREFERÊNCIAS), deixe o campo vazio.
 
-6. Não use os delimitadores em nenhuma outra situação e não explique como o bloco funciona.`;
+6. Não escreva regras de tom, de linguagem nem de entrega, e não escreva o pedido ao Muse. O sistema acrescenta essas partes fixas.
+
+7. Sem promessa de faturamento, prazo ou resultado. Sem travessão. Nunca use "mãe" como vocativo para a leitora; no nome do produto ou na descrição do público a palavra pode aparecer.
+
+8. Não use os delimitadores em nenhuma outra situação e não explique como o bloco funciona.`;
