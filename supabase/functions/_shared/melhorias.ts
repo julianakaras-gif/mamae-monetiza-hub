@@ -165,20 +165,5 @@ export function semNegritoSolto(text: string): string {
   }).join("\n");
 }
 
-// ---------- Exibição ----------
-
-/** Marcador de negrito sem par não aparece: numa linha com número ímpar de "**", o último sai. */
-export function semNegritoSolto(text: string): string {
-  let emCodigo = false;
-  return String(text ?? "").split("\n").map((linha) => {
-    if (/^\s*```/.test(linha)) { emCodigo = !emCodigo; return linha; }
-    if (emCodigo) return linha;
-    const n = (linha.match(/\*\*/g) ?? []).length;
-    if (n % 2 === 0) return linha;
-    const i = linha.lastIndexOf("**");
-    return (linha.slice(0, i) + linha.slice(i + 2)).replace(/[ \t]+$/, "");
-  }).join("\n");
-}
-
 /** Sem o sinal de entrega (quando a etapa ainda não pode ser dada como pronta). */
 export const semEtapaPronta = (content: string): string => content.replace(/\n?[ \t]*\[\[\s*ETAPA_PRONTA\s*\]\]/gi, "");

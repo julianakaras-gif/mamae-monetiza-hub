@@ -1,3 +1,14 @@
+# A Aya assume o trabalho da Talia + correções do teste (22/12, segundo pedido)
+- [x] Trilha sem a Talia nos projetos novos das contas de teste; projeto com conversa da Talia continua com ela; progresso sem contar a Talia.
+- [x] Aya: relatório corrigido, confirma o formato, fecha o preço com a aluna e só então encerra; formato abre Lira, Noa ou Eron.
+- [x] Mesmo nome no texto de encerramento e no botão; menções à Talia trocadas em projeto sem ela.
+- [x] Sofia: resposta por extenso, uma pergunta por mensagem, opções uma por linha, sem "**" solto.
+- [x] Lira: abertura com tudo o que está decidido, título de cada item antes do prompt-ponte, cuidados antes das atividades, regras novas no prompt, botão escondido depois de "Prefiro receber aqui dentro".
+- [x] Alice sem prazo; aviso "Passando tudo o que vocês decidiram para a ..." ao concluir.
+- [x] 371 testes; prévia conferida em tamanho de celular com respostas simuladas; servidor real conferido só em leitura.
+- [ ] Teste real da Ju com a conta de teste, num projeto NOVO (o projeto antigo dela já conversou com a Talia e continua com ela).
+- [ ] Publicar o site: só com a confirmação da Ju.
+
 # Pacote de melhorias em teste (22/12)
 - [x] Chave única MELHORIAS em "teste": só administradora e juskaras@hotmail.com; as outras alunas seguem iguais (prompts, aberturas e resumo conferidos por teste).
 - [x] Nome no contexto de todos os robôs e correção dos moldes que vazavam (Clara, Talia, Alice, Kaia, Lira, Noa, Nina, Nara, Malu, Bill, Sofia atual, Liora).
@@ -10,7 +21,7 @@
 - [x] 336 testes; prévia conferida em tamanho de celular com respostas simuladas; uma busca real com tema fictício.
 - [ ] Teste real da Ju com a conta de teste (conversa completa com a IA real na prévia).
 - [ ] Publicar o site: só com a confirmação da Ju.
-- [ ] A Ju confirmar se a Aya deve pesquisar já na abertura ou só depois do "pode começar" (hoje: depois).
+- [x] Aya pesquisa depois do "pode começar" (confirmado pela Ju: "igual hoje").
 
 # Prompt-ponte, etapa 1: só a Lira (22/12)
 - [x] Chave do servidor (off | teste | todas), em teste: só administradora; lista de especialistas com só a Lira ligada.
