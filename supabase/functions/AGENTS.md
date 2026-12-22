@@ -18,3 +18,4 @@
 - The specialist fills labelled briefing fields and the system assembles the prompt (lerBriefing/montarPromptPonte), keeping only list titles, so the model cannot put written material or its own rules into the text the learner copies.
 - "Prefiro receber aqui dentro" is a learner message (PONTE_MENSAGEM_DIRETA) saved in the conversation; the screen derives the choice and the e-book button from it, so it holds on any device.
 - The prompt text lives only in bridge_prompts (server inserts; the learner may update just content and copied_at); the saved message keeps a short [[PROMPT_PONTE:id]] marker, so the block never reaches summaries or later model calls.
+- Keep the bridge-prompt tester list in server-only _shared/ponte-teste.ts and match it against the verified token email (never the request body or the editable profile), so the list never ships in the browser bundle and being on it grants nothing but the bridge prompt.
