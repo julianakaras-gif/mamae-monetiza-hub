@@ -4,6 +4,8 @@ import { z } from "npm:zod@3.25.76";
 import { accessState, hasActiveAccess } from "../_shared/access.ts";
 import { perguntaEmAberto, RETOMADA, SOFIA_ABERTURA, sofiaNovaAtiva } from "../_shared/sofia-diag.ts";
 import { precisaSofiaNova } from "../_shared/sofia-lifecycle.ts";
+import { contaDeTestePonte } from "../_shared/ponte-teste.ts";
+import { veSofiaNovaComoTeste } from "../_shared/melhorias.ts";
 
 const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const bodySchema = z.object({ project_id: z.string().uuid(), session_id: z.string().uuid().optional() });
@@ -29,7 +31,7 @@ Deno.serve(async (req) => {
     ]);
     if (proj.error || !proj.data || accessState(pr.data) === "none") return json({ error: "Acesso negado" }, 403);
     if (progress.error || diagnostics.error) return json({ error: "Não foi possível abrir a Sofia" }, 500);
-    const nova = sofiaNovaAtiva(Deno.env.get("SOFIA_NOVA"), pr.data?.is_admin === true);
+    const nova = sofiaNovaAtiva(Deno.env.get("SOFIA_NOVA"), veSofiaNovaComoTeste(Deno.env.get("MELHORIAS"), pr.data?.is_admin === true, contaDeTestePonte(data.claims.email)));
     if (!nova || !precisaSofiaNova(proj.data.trilha, progress.data ?? [], !!diagnostics.data?.length)) return json({ nova: false });
 
     let atual = diagnostics.data?.[0];

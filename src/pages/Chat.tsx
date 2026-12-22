@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect, useRef, useCallback } from "react";
+import { Fragment, useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useGoBack } from "@/lib/goBack";
@@ -23,6 +23,8 @@ import { countLiraReplies, MIN_LIRA_REPLIES } from "../../supabase/functions/_sh
 import { ponteDaMensagem, PONTE_MENSAGEM_DIRETA } from "../../supabase/functions/_shared/prompt-ponte";
 import PromptPonte from "@/components/PromptPonte";
 import { askedDirect, BRIDGE_PROMPT_COLUMNS, bridgePromptKeys, repliesAfterDirect, type BridgePrompt } from "@/lib/bridgePrompts";
+import { enterEnvia, entregaPronta, lerFormato, mostraConcluirDiscreto, mostraEbook, proximaEtapa, rotuloConcluir, temEtapaPronta } from "../../supabase/functions/_shared/melhorias";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 interface ChatMessage {
   id?: string;
@@ -30,7 +32,12 @@ interface ChatMessage {
   content: string;
   /** Prompt-ponte entregue nesta resposta (vem do marcador salvo na conversa). */
   ponteId?: string | null;
+  /** O robô sinalizou que terminou a entrega desta etapa (sinal interno, nunca aparece na tela). */
+  pronta?: boolean;
 }
+
+// Abertura com contexto: uma conversa só pede a abertura uma vez, mesmo que a tela monte duas vezes.
+const aberturasEmCurso = new Map<string, Promise<ChatMessage[] | null>>();
 
 // Mensagem salva → mensagem da tela: guarda o prompt-ponte ligado a ela e tira os marcadores internos.
 const fromSaved = (m: { id: string; role: string; content: string }): ChatMessage => ({
@@ -38,6 +45,7 @@ const fromSaved = (m: { id: string; role: string; content: string }): ChatMessag
   role: m.role as "user" | "assistant",
   content: m.role === "assistant" ? stripInternalMarkers(m.content) : m.content,
   ponteId: m.role === "assistant" ? ponteDaMensagem(m.content) : null,
+  pronta: m.role === "assistant" && temEtapaPronta(m.content),
 });
 
 const SOFIA_AGENT = {
@@ -69,10 +77,10 @@ const Chat = () => {
   const goBack = useGoBack(readOnly ? "/projetos" : "/home");
   const queryClient = useQueryClient();
   const usageNotice = usageWarning(useMessageUsage());
-  const { favorites, toggleFavorite, refetch } = useAgentProgress();
+  const { favorites, toggleFavorite, refetch, completedAgents, skippedAgents } = useAgentProgress();
   const { activeProject, activeProjectId, projects, loading: projectsLoading, loadProjects, setProject } = useProject();
 
-  const { welcomes, error: welcomeError, retry: retryWelcomes, sofiaNova, resetProjects, promptPonte } = useTrilhas();
+  const { welcomes, error: welcomeError, retry: retryWelcomes, sofiaNova, resetProjects, promptPonte, melhorias, nodesOf } = useTrilhas();
   const welcome = agentId ? welcomes[agentId] : undefined;
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -81,8 +89,14 @@ const Chat = () => {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [isCompleting, setIsCompleting] = useState(false);
   const [initializing, setInitializing] = useState(true);
+  // Pacote de melhorias (só para quem o servidor liberou): abertura sendo escrita, aviso de busca e confirmação de concluir.
+  const [opening, setOpening] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  const [confirmComplete, setConfirmComplete] = useState(false);
+  // Celular (toque): Enter pula linha e só o botão envia. No computador, Enter envia.
+  const [touch] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches);
   // A new version never reloads the page over a draft or a pending answer.
-  useBusy("chat", isStreaming || isCompleting || input.trim() !== "");
+  useBusy("chat", isStreaming || isCompleting || opening || input.trim() !== "");
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -135,8 +149,11 @@ const Chat = () => {
   // O e-book em PDF aparece quando há conteúdo escrito, como hoje. Numa conversa com prompt-ponte,
   // o conteúdo só começa a ser escrito depois do pedido de entrega aqui dentro.
   const hasPonte = ponteOn && messages.some((m) => !!m.ponteId);
-  const showEbook = !readOnly && agentId === "lira" && !!sessionId &&
-    (hasPonte ? repliesAfterDirect(messages) : countLiraReplies(messages)) >= MIN_LIRA_REPLIES;
+  // Com o pacote de melhorias: só depois de "Prefiro receber aqui dentro", com o material escrito, e só para e-book.
+  const pronta = melhorias && entregaPronta(messages);
+  const showEbook = !readOnly && agentId === "lira" && !!sessionId && (melhorias
+    ? mostraEbook({ temPonte: hasPonte, tipo: ponte?.delivery_type, pediuAqui: directAsked, respostasDepois: repliesAfterDirect(messages), respostas: countLiraReplies(messages), pronta, minimo: MIN_LIRA_REPLIES })
+    : (hasPonte ? repliesAfterDirect(messages) : countLiraReplies(messages)) >= MIN_LIRA_REPLIES);
   const conversationKey = `${messages.length}:${messages[messages.length - 1]?.content.length ?? 0}`;
 
   const copyMessage = async (content: string) => {
@@ -149,6 +166,29 @@ const Chat = () => {
   };
 
   const canComplete = !readOnly && !isSerena && !isSofia && hasUserMessage && !!lastAssistant && !isStreaming;
+
+  // Pacote de melhorias: para onde o botão "Concluir e seguir" leva. A escolha de formato (Lira, Noa ou Eron)
+  // vem do sinal que a Talia deixou na conversa dela; sem sinal, a aluna escolhe na Trilha.
+  const nodes = useMemo(() => nodesOf(trilhaId), [nodesOf, trilhaId]);
+  const nodeIdx = agentId ? nodes.findIndex((n) => n.includes(agentId)) : -1;
+  const precisaFormato = melhorias && nodeIdx >= 0 && (nodes[nodeIdx + 1]?.length ?? 0) > 1;
+  const { data: formato = null } = useQuery({
+    queryKey: ["formato-talia", user?.id, activeProjectId],
+    enabled: precisaFormato && !!user && !!activeProjectId,
+    queryFn: async (): Promise<string | null> => {
+      const { data: sessions } = await supabase.from("agent_sessions").select("id").eq("user_id", user!.id).eq("project_id", activeProjectId!).eq("agent_id", "talia");
+      const ids = (sessions ?? []).map((x) => x.id);
+      if (!ids.length) return null;
+      const { data: msgs } = await supabase.from("messages").select("content, created_at").in("session_id", ids).eq("role", "assistant").ilike("content", "%[[FORMATO:%").order("created_at", { ascending: false }).limit(1);
+      return lerFormato(msgs?.[0]?.content);
+    },
+  });
+  const proxima = useMemo(
+    () => proximaEtapa(nodes, agentId ?? "", formato, new Set([...completedAgents, ...skippedAgents])),
+    [nodes, agentId, formato, completedAgents, skippedAgents],
+  );
+  const rotuloFinal = rotuloConcluir(proxima, proxima.tipo === "robo" ? findAgent(proxima.agentId)?.name : null);
+  const showDiscreet = melhorias && canComplete && mostraConcluirDiscreto(messages);
 
   const [resolvedSession, setResolvedSession] = useState<string | null>(null);
   useEffect(() => {
@@ -185,9 +225,10 @@ const Chat = () => {
   useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
-      textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 120) + "px";
+      // No celular, com o pacote de melhorias, o campo cresce mais, porque Enter pula linha.
+      textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, melhorias && touch ? 200 : 120) + "px";
     }
-  }, [input]);
+  }, [input, melhorias, touch]);
 
   // For non-Serena agents we require a project; Serena runs free.
   const sessionProjectId = isSerena ? null : activeProjectId;
@@ -197,8 +238,35 @@ const Chat = () => {
     if (!user || !agentId || !agent || !ready || !welcome || (requestedSession && resolvedSession !== requestedSession)) return;
     let cancelled = false;
 
+    // Abertura com contexto, pedida ao servidor. Devolve null quando não deu (a tela usa a abertura fixa).
+    const openWithContext = (sid: string): Promise<ChatMessage[] | null> => {
+      const running = aberturasEmCurso.get(sid);
+      if (running) return running;
+      const p = (async (): Promise<ChatMessage[] | null> => {
+        try {
+          const { data: { session: authSession } } = await supabase.auth.getSession();
+          if (!authSession?.access_token) return null;
+          const resp = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${authSession.access_token}` },
+            body: JSON.stringify({ agent_id: agentId, session_id: sid, project_id: sessionProjectId, abertura: true }),
+          });
+          if (!resp.ok) return null;
+          const data = await resp.json();
+          return Array.isArray(data?.messages) && data.messages.length > 0 ? data.messages.map(fromSaved) : null;
+        } catch {
+          return null;
+        } finally {
+          aberturasEmCurso.delete(sid);
+        }
+      })();
+      aberturasEmCurso.set(sid, p);
+      return p;
+    };
+
     const init = async () => {
       setInitializing(true);
+      setOpening(false);
       setHistorical(false);
       setPreviousSofia([]);
       setSofiaCurrent(null);
@@ -271,6 +339,14 @@ const Chat = () => {
 
         if (historyMessages && historyMessages.length > 0) {
           setMessages(historyMessages.map(fromSaved));
+        } else if (melhorias && !isSofia && !isSerena && !accountReadOnly && !requestedSession) {
+          // Conversa aberta e ainda vazia: pede a abertura com contexto (o servidor nunca repete).
+          setMessages([]); setSessionId(sid); setInitializing(false); setOpening(true);
+          const opened = await openWithContext(sid);
+          if (cancelled) return;
+          setOpening(false);
+          setMessages(opened ?? [{ role: "assistant", content: welcome }]);
+          return;
         } else {
           setMessages([{ role: "assistant", content: welcome }]);
         }
@@ -295,13 +371,26 @@ const Chat = () => {
 
         sid = newSession.id;
 
-        await supabase.from("messages").insert({
-          session_id: sid,
-          role: "assistant",
-          content: welcome,
-        });
+        // Pacote de melhorias: a abertura é escrita pelo servidor, com o que as etapas anteriores já decidiram.
+        // Sem contexto ou se algo falhar, entra a abertura fixa, como sempre.
+        let opened: ChatMessage[] | null = null;
+        if (melhorias && !isSofia && !isSerena) {
+          setMessages([]); setSessionId(sid); setInitializing(false); setOpening(true);
+          opened = await openWithContext(sid);
+          if (cancelled) return;
+          setOpening(false);
+        }
+        if (opened) {
+          setMessages(opened);
+        } else {
+          await supabase.from("messages").insert({
+            session_id: sid,
+            role: "assistant",
+            content: welcome,
+          });
 
-        setMessages([{ role: "assistant", content: welcome }]);
+          setMessages([{ role: "assistant", content: welcome }]);
+        }
       }
 
       setSessionId(sid);
@@ -310,12 +399,12 @@ const Chat = () => {
 
     init().catch(() => { if (!cancelled) { toast.error("Não consegui abrir a conversa. Tente novamente."); setInitializing(false); } });
     return () => { cancelled = true; };
-  }, [user, agentId, ready, sessionProjectId, accountReadOnly, welcome, sofiaNova, requestedSession, resolvedSession]);
+  }, [user, agentId, ready, sessionProjectId, accountReadOnly, welcome, sofiaNova, melhorias, requestedSession, resolvedSession]);
 
   const sendMessage = useCallback(async (override?: string) => {
     const fromButton = typeof override === "string";
     const userMessage = (fromButton ? override : input).trim();
-    if (!userMessage || !sessionId || isStreaming || !agent || readOnly) return;
+    if (!userMessage || !sessionId || isStreaming || opening || !agent || readOnly) return;
 
     // Mensagem enviada por um botão não apaga o que a aluna estava digitando.
     if (!fromButton) setInput("");
@@ -387,8 +476,28 @@ const Chat = () => {
               });
               continue;
             }
+            if (typeof parsed.status === "string") { setStatus(parsed.status); continue; }
+            if (parsed.pronta === true) {
+              // O robô terminou a entrega: aparece o botão de concluir e seguir, no fim da conversa.
+              setMessages((prev) => {
+                const idx = prev.map((m) => m.role).lastIndexOf("assistant");
+                return prev.map((m, i) => (i === idx ? { ...m, pronta: true } : m));
+              });
+              continue;
+            }
+            if (typeof parsed.replace === "string") {
+              // O servidor conferiu a resposta (um link sem fonte perdeu o endereço): vale o texto conferido.
+              assistantSoFar = parsed.replace;
+              const checked = assistantSoFar;
+              setMessages((prev) => {
+                const idx = prev.map((m) => m.role).lastIndexOf("assistant");
+                return prev.map((m, i) => (i === idx && !m.id ? { ...m, content: checked } : m));
+              });
+              continue;
+            }
             const text = parsed.text;
             if (text) {
+              setStatus(null);
               assistantSoFar += text;
               const currentContent = assistantSoFar;
               setMessages((prev) => {
@@ -410,6 +519,7 @@ const Chat = () => {
       toast.error(err.message || "Erro ao enviar mensagem");
     } finally {
       setIsStreaming(false);
+      setStatus(null);
       queryClient.invalidateQueries({ queryKey: messageUsageKey(user?.id) });
     }
 
@@ -430,7 +540,7 @@ const Chat = () => {
         navigate("/trilha", { replace: true });
       }
     }
-  }, [input, sessionId, isStreaming, agentId, agent, sessionProjectId, isSofia, loadProjects, navigate, readOnly, refreshProfile, historical, sofiaCurrent]);
+  }, [input, sessionId, isStreaming, opening, agentId, agent, sessionProjectId, isSofia, loadProjects, navigate, readOnly, refreshProfile, historical, sofiaCurrent]);
 
   const handleComplete = async () => {
     if (!sessionId || !user || !agent || readOnly) return;
@@ -468,7 +578,12 @@ const Chat = () => {
 
       toast.success("Etapa concluída! 🎉");
       await refetch();
-      navigate("/trilha");
+      // Pacote de melhorias: segue direto para a próxima especialista. A etapa acabou de ser concluída no
+      // servidor, e é isso que libera a próxima; quando há escolha a fazer, a aluna escolhe na Trilha.
+      if (melhorias && proxima.tipo === "robo") {
+        queryClient.invalidateQueries({ queryKey: ["formato-talia"] });
+        navigate(`/chat/${proxima.agentId}`);
+      } else navigate("/trilha");
     } catch (err: any) {
       toast.error(err.message || "Erro ao concluir etapa");
     } finally {
@@ -477,6 +592,14 @@ const Chat = () => {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (melhorias) {
+      // No celular (toque), Enter pula linha e só o botão envia; no computador, Enter envia.
+      if (enterEnvia({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing }, touch)) {
+        e.preventDefault();
+        sendMessage();
+      }
+      return;
+    }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       sendMessage();
@@ -552,7 +675,19 @@ const Chat = () => {
             <p className="text-xs text-muted-foreground truncate">{agent.role}</p>
           </div>
 
-          {canComplete && (
+          {showDiscreet && (
+            <button
+              onClick={() => (pronta ? handleComplete() : setConfirmComplete(true))}
+              disabled={isCompleting || isStreaming}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-muted-foreground text-xs font-medium bg-card hover:bg-muted transition-colors disabled:opacity-50"
+              aria-label="Concluir esta etapa"
+            >
+              <CheckCircle2 size={14} />
+              <span className="hidden xs:inline">Concluir</span>
+            </button>
+          )}
+
+          {!melhorias && canComplete && (
             <button
               onClick={handleComplete}
               disabled={isCompleting || isStreaming}
@@ -657,7 +792,7 @@ const Chat = () => {
             </Fragment>
           ))}
 
-          {isStreaming && messages[messages.length - 1]?.role !== "assistant" && (
+          {(((isStreaming || opening) && messages[messages.length - 1]?.role !== "assistant") || (isStreaming && !!status)) && (
             <div className="flex justify-start">
               {photoUrl ? (
                 <img
@@ -678,12 +813,29 @@ const Chat = () => {
                 className="bg-card border-l-[3px] rounded-2xl rounded-bl-md px-4 py-3"
                 style={{ borderLeftColor: themeColor }}
               >
-                <div className="flex gap-1">
+                <div className="flex items-center gap-1" role={status ? "status" : undefined}>
+                  {status && <span className="mr-1.5 text-sm text-muted-foreground">{status}</span>}
                   <span className="w-2 h-2 rounded-full bg-muted-foreground/40 animate-bounce" style={{ animationDelay: "0ms" }} />
                   <span className="w-2 h-2 rounded-full bg-muted-foreground/40 animate-bounce" style={{ animationDelay: "150ms" }} />
                   <span className="w-2 h-2 rounded-full bg-muted-foreground/40 animate-bounce" style={{ animationDelay: "300ms" }} />
                 </div>
               </div>
+            </div>
+          )}
+
+          {melhorias && canComplete && pronta && (
+            <div className="md:pl-[44px] animate-fade-in">
+              <button
+                type="button"
+                onClick={handleComplete}
+                disabled={isCompleting}
+                data-testid="concluir-e-seguir"
+                className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-2xl text-primary-foreground text-sm font-semibold shadow-sm transition-opacity hover:opacity-90 disabled:opacity-60"
+                style={{ backgroundColor: themeColor }}
+              >
+                <CheckCircle2 size={18} className="shrink-0" />
+                <span className="text-left">{isCompleting ? "Concluindo..." : rotuloFinal}</span>
+              </button>
             </div>
           )}
 
@@ -698,7 +850,7 @@ const Chat = () => {
           className="border-t bg-card px-3 md:px-4 py-2.5 md:py-3 shrink-0"
           style={{ paddingBottom: "max(0.625rem, var(--safe-bottom))" }}
         >
-          {canComplete && (
+          {!melhorias && canComplete && (
             <button
               onClick={handleComplete}
               disabled={isCompleting || isStreaming}
@@ -732,14 +884,15 @@ const Chat = () => {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
+              enterKeyHint={melhorias && touch ? "enter" : undefined}
               placeholder="Digite sua mensagem..."
               rows={1}
               className="flex-1 resize-none rounded-xl border bg-background px-3 md:px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-              disabled={isStreaming}
+              disabled={isStreaming || opening}
             />
             <button
               onClick={() => sendMessage()}
-              disabled={!input.trim() || isStreaming}
+              disabled={!input.trim() || isStreaming || opening}
               className="p-2.5 rounded-xl text-primary-foreground transition-colors disabled:opacity-30"
               style={{ backgroundColor: themeColor }}
               aria-label="Enviar mensagem"
@@ -757,6 +910,21 @@ const Chat = () => {
           )}
         </div>
       </div>
+
+      <AlertDialog open={confirmComplete} onOpenChange={setConfirmComplete}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Concluir esta etapa agora?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {agent.name} ainda não terminou a entrega desta etapa. Se você concluir agora, as próximas especialistas recebem só o que já foi conversado até aqui.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Continuar a conversa</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { setConfirmComplete(false); handleComplete(); }}>Concluir mesmo assim</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 };

@@ -7,7 +7,7 @@ import type { TrilhaDef, TrilhaId } from "@/data/agents";
 import { groupSteps } from "../../supabase/functions/_shared/trilha-rules";
 
 type Trilhas = Partial<Record<TrilhaId, TrilhaDef>>;
-const EMPTY = { trilhas: {} as Trilhas, welcomes: {} as Record<string, string>, projectTrilhas: {} as Record<string, TrilhaDef>, resetProjects: [] as string[], sofiaNova: false, promptPonte: [] as string[] };
+const EMPTY = { trilhas: {} as Trilhas, welcomes: {} as Record<string, string>, projectTrilhas: {} as Record<string, TrilhaDef>, resetProjects: [] as string[], sofiaNova: false, promptPonte: [] as string[], melhorias: false };
 
 /**
  * Etapas das trilhas, vindas do servidor: só as trilhas dos projetos da própria aluna
@@ -26,7 +26,7 @@ export function useTrilhas() {
     queryFn: async (): Promise<typeof EMPTY> => {
       const { data, error } = await supabase.functions.invoke("get-trilhas", { body: {} });
       if (error) throw error;
-      return { trilhas: (data?.trilhas ?? {}) as Trilhas, welcomes: data?.welcomes ?? {}, projectTrilhas: data?.projectTrilhas ?? {}, resetProjects: data?.resetProjects ?? [], sofiaNova: data?.sofiaNova ?? false, promptPonte: Array.isArray(data?.promptPonte) ? data.promptPonte : [] };
+      return { trilhas: (data?.trilhas ?? {}) as Trilhas, welcomes: data?.welcomes ?? {}, projectTrilhas: data?.projectTrilhas ?? {}, resetProjects: data?.resetProjects ?? [], sofiaNova: data?.sofiaNova ?? false, promptPonte: Array.isArray(data?.promptPonte) ? data.promptPonte : [], melhorias: data?.melhorias === true };
     },
   });
 
@@ -43,5 +43,5 @@ export function useTrilhas() {
     [definitionOf, activeProjectId],
   );
 
-  return { trilhas: data.trilhas, welcomes: data.welcomes, nodesOf, definitionOf, resetProjects: data.resetProjects, sofiaNova: data.sofiaNova, promptPonte: data.promptPonte, loading: isLoading, error, retry: refetch };
+  return { trilhas: data.trilhas, welcomes: data.welcomes, nodesOf, definitionOf, resetProjects: data.resetProjects, sofiaNova: data.sofiaNova, promptPonte: data.promptPonte, melhorias: data.melhorias, loading: isLoading, error, retry: refetch };
 }

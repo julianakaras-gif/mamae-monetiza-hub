@@ -8,6 +8,7 @@ import { TRILHAS, TRILHAS_SOFIA_NOVA } from "../_shared/trilha-defs.ts";
 import { SOFIA_ABERTURA, sofiaNovaAtiva } from "../_shared/sofia-diag.ts";
 import { ponteAgentes } from "../_shared/prompt-ponte.ts";
 import { contaDeTestePonte } from "../_shared/ponte-teste.ts";
+import { melhoriasAtivas, veSofiaNovaComoTeste } from "../_shared/melhorias.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -36,7 +37,9 @@ Deno.serve(async (req) => {
 
     if (accessState(profile) === "none") return json({ error: "Acesso não liberado" }, 403);
     // Sofia nova: abertura nova e Produto Próprio começando na Aya, para quem já está nela.
-    const nova = sofiaNovaAtiva(Deno.env.get("SOFIA_NOVA"), profile?.is_admin === true);
+    // Conta de teste (e-mail do token verificado): entra na Sofia nova e no pacote de melhorias enquanto estão em teste.
+    const contaTeste = contaDeTestePonte(claimsData.claims.email);
+    const nova = sofiaNovaAtiva(Deno.env.get("SOFIA_NOVA"), veSofiaNovaComoTeste(Deno.env.get("MELHORIAS"), profile?.is_admin === true, contaTeste));
     const [progress, diag] = await Promise.all([
       admin.from("user_progress").select("project_id,agent_id,completed,skipped").eq("user_id", userId),
       admin.from("sofia_diagnostics").select("project_id,confirmed_at").eq("user_id", userId),
@@ -55,7 +58,9 @@ Deno.serve(async (req) => {
       trilhas: trilhasFor((projects ?? []).map((p) => p.trilha), profile?.is_admin === true, nova),
       projectTrilhas, resetProjects, sofiaNova: nova,
       // especialistas com prompt-ponte para esta conta (vazio para quem não tem)
-      promptPonte: ponteAgentes(Deno.env.get("PROMPT_PONTE"), profile?.is_admin === true, contaDeTestePonte(claimsData.claims.email)),
+      promptPonte: ponteAgentes(Deno.env.get("PROMPT_PONTE"), profile?.is_admin === true, contaTeste),
+      // pacote de melhorias em teste: a tela só recebe "sim" ou "não" para a conta logada
+      melhorias: melhoriasAtivas(Deno.env.get("MELHORIAS"), profile?.is_admin === true, contaTeste),
       welcomes: nova ? { ...AGENT_WELCOMES, sofia: SOFIA_ABERTURA } : AGENT_WELCOMES,
     });
   } catch (e) {

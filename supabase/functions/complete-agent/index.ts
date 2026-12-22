@@ -5,6 +5,10 @@ import { hasActiveAccess } from "../_shared/access.ts";
 import { canSkipAgent, canUseAgent, isFreeAgent, isTrailAgent } from "../_shared/trilhas.ts";
 import { sofiaNovaAtiva } from "../_shared/sofia-diag.ts";
 import { fetchProjectProgress } from "../_shared/progress-db.ts";
+import { contaDeTestePonte } from "../_shared/ponte-teste.ts";
+import { historicoSemPonte } from "../_shared/prompt-ponte.ts";
+import { melhoriasAtivas, veSofiaNovaComoTeste } from "../_shared/melhorias.ts";
+import { conversaParaResumo, pedidoDeResumo, pedidoDeResumoDeSempre, resumoFinal } from "../_shared/melhorias-prompts.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -62,7 +66,10 @@ Deno.serve(async (req) => {
 
     const { agent_id, session_id, project_id, action } = await req.json();
     const isAdmin = profile?.is_admin === true;
-    const nova = sofiaNovaAtiva(Deno.env.get("SOFIA_NOVA"), isAdmin);
+    // Conta de teste: conferida pelo e-mail do token verificado. MELHORIAS desligado para a conta = tudo como sempre.
+    const contaTeste = contaDeTestePonte(claimsData.claims.email);
+    const melhoriasOn = melhoriasAtivas(Deno.env.get("MELHORIAS"), isAdmin, contaTeste);
+    const nova = sofiaNovaAtiva(Deno.env.get("SOFIA_NOVA"), veSofiaNovaComoTeste(Deno.env.get("MELHORIAS"), isAdmin, contaTeste));
     const jsonResponse = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     const NOT_UNLOCKED = "Esta etapa ainda não está liberada na sua trilha.";
@@ -190,7 +197,24 @@ Deno.serve(async (req) => {
       .map((m: any) => m.content)
       .join("\n\n");
 
-    const summaryPrompt = `Você é um assistente de síntese. Abaixo está a conversa que o agente "${safeAgentLabel}" teve com uma aluna. Crie um resumo estruturado em tópicos com os principais outputs e decisões tomadas. Este resumo será usado como contexto por outros agentes. Seja objetivo e preciso.\n\nCONVERSA:\n${assistantContent}\n\nRESUMO ESTRUTURADO:`;
+    // Pacote de melhorias: o resumo lê a conversa inteira, com as respostas da aluna, e separa o que ela
+    // decidiu do que ficou em aberto. Para as demais contas, o resumo é o de sempre.
+    let resumoCompleto: string | null = null;
+    let cobreAte: string | null = null;
+    if (melhoriasOn) {
+      const allRes = await fetch(
+        `${supabaseUrl}/rest/v1/messages?session_id=eq.${session_id}&select=role,content,created_at&order=created_at.asc&limit=1000`,
+        { headers: { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}` } },
+      );
+      const all = await allRes.json();
+      if (allRes.ok && Array.isArray(all) && all.length > 0) {
+        const nome = agent_id.charAt(0).toUpperCase() + agent_id.slice(1).toLowerCase();
+        resumoCompleto = pedidoDeResumo(nome, conversaParaResumo(all, nome, historicoSemPonte), false);
+        cobreAte = all[all.length - 1].created_at ?? null;
+      }
+    }
+
+    const summaryPrompt = resumoCompleto ?? pedidoDeResumoDeSempre(safeAgentLabel, assistantContent);
 
     const logUsage = (provider: string, model: string, usage: any, extra: Record<string, unknown> = {}) =>
       console.log(
@@ -273,6 +297,10 @@ Deno.serve(async (req) => {
       logUsage("lovable", GATEWAY_MODEL, summaryData.usage, fallbackReason ? { fallback_reason: fallbackReason } : {});
     }
 
+    if (resumoCompleto) summaryText = resumoFinal(summaryText, false);
+    // Com o pacote ligado, o resumo fica marcado como de etapa concluída (substitui um resumo parcial anterior).
+    const marca = resumoCompleto ? { is_partial: false, covers_until: cobreAte } : {};
+
     const projectOutputFilter = project_id ? `project_id=eq.${project_id}` : `project_id=is.null`;
 
     const existingOutputRes = await fetch(
@@ -291,7 +319,7 @@ Deno.serve(async (req) => {
           Authorization: `Bearer ${supabaseServiceKey}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ summary: summaryText }),
+        body: JSON.stringify({ summary: summaryText, ...marca }),
       });
     } else {
       await fetch(`${supabaseUrl}/rest/v1/agent_outputs`, {
@@ -301,7 +329,7 @@ Deno.serve(async (req) => {
           Authorization: `Bearer ${supabaseServiceKey}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ user_id: userId, agent_id, project_id: project_id ?? null, summary: summaryText }),
+        body: JSON.stringify({ user_id: userId, agent_id, project_id: project_id ?? null, summary: summaryText, ...marca }),
       });
     }
 

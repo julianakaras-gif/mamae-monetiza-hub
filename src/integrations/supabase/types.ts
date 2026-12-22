@@ -17,8 +17,10 @@ export type Database = {
       agent_outputs: {
         Row: {
           agent_id: string
+          covers_until: string | null
           created_at: string
           id: string
+          is_partial: boolean
           project_id: string | null
           summary: string
           user_id: string
@@ -26,16 +28,20 @@ export type Database = {
         ComputedFields: never
         Insert: {
           agent_id: string
+          covers_until?: string | null
           created_at?: string
           id?: string
+          is_partial?: boolean
           project_id?: string | null
           summary: string
           user_id: string
         }
         Update: {
           agent_id?: string
+          covers_until?: string | null
           created_at?: string
           id?: string
+          is_partial?: boolean
           project_id?: string | null
           summary?: string
           user_id?: string
@@ -611,6 +617,37 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      web_search_usage: {
+        Row: {
+          agent_id: string
+          created_at: string
+          errors: number
+          id: string
+          searches: number
+          session_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          agent_id: string
+          created_at?: string
+          errors?: number
+          id?: string
+          searches?: number
+          session_id?: string | null
+          user_id: string
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string
+          errors?: number
+          id?: string
+          searches?: number
+          session_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
       }
       welcome_run: {
         Row: {
