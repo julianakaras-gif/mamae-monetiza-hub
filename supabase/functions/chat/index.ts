@@ -17,7 +17,7 @@ import { isTrailAgent } from "../_shared/trilhas.ts";
 import { corrigirProxima, melhoriasAtivas, proximaEtapa, semEtapaPronta, temEtapaPronta, veSofiaNovaComoTeste, type Proxima } from "../_shared/melhorias.ts";
 import { aberturaFixa, aberturaValida, AYA_FALHA, AYA_SEM_BUSCA_NOTA, contextoDasEtapas, contextoProxima, pedidoDeAbertura, promptDaConta } from "../_shared/melhorias-prompts.ts";
 import { ayaPodeConcluir, notaDaAya } from "../_shared/aya-fechamento.ts";
-import { BUSCA_MAX_POR_RESPOSTA, ColetorDeBusca, conferirLinks, ferramentaDeBusca, linksDaConversa, listaDeFontes, chaveDoLink, STATUS_PESQUISANDO, STATUS_PREFIXO } from "../_shared/aya-busca.ts";
+import { BUSCA_MAX_POR_RESPOSTA, ColetorDeBusca, conferirLinks, ferramentaDeBusca, linksDaConversa, listaDeFontes, chaveDoLink, STATUS_PESQUISANDO, STATUS_PREFIXO, AYA_MAX_TOKENS, AYA_PAROU, paraContinuar, semCorteNoFim } from "../_shared/aya-busca.ts";
 import { textoIA, type IaConfig } from "../_shared/ia-texto.ts";
 import { garantirResumosParciais } from "../_shared/resumos-parciais.ts";
 import { contaDeTestePonte } from "../_shared/ponte-teste.ts";
@@ -421,9 +421,9 @@ Deno.serve(async (req) => {
       if (currentRows[0] && currentRows[0].session_id !== session_id) return new Response(JSON.stringify({ error: "Esta conversa está salva no histórico. Abra o diagnóstico atual para continuar." }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       const salvo = dRows[0]?.state?.v === 2 ? (dRows[0].state as EstadoSofia) : null;
       const temMensagemDaAluna = historyArray.some((m: any) => m?.role === "user");
-      // Entra no diagnóstico novo: conversa nova, conversa que já está nele, ou diagnóstico antigo
-      // que não terminou (projeto ainda sem trilha). Quem já tem trilha segue como estava.
-      if (salvo || !temMensagemDaAluna || !projectTrilha) {
+      // Entra no diagnóstico novo: conversa nova ou conversa que já está nele.
+      // Quem já respondeu à Sofia antiga continua com ela, de onde parou.
+      if (salvo || !temMensagemDaAluna) {
         // Este RPC é reservado ao servidor: a sessão da aluna nunca pode chamá-lo.
         const service = createClient(supabaseUrl, supabaseServiceKey);
         const reserved = await service.rpc("sofia_begin", { p_session: session_id, p_user: userId, p_project: project_id });
@@ -608,24 +608,34 @@ Deno.serve(async (req) => {
       // A nota lembra à Aya os preços e os links que a pesquisa já trouxe: o relatório final usa todos.
       const msgs: any[] = buildAnthropicMessages(contextSection, safeHistory, message, notaDaAya(safeHistory) || null);
       const total: Record<string, number> = {};
-      for (let volta = 0; volta < 3; volta++) {
+      // Resposta que para no limite de tamanho é continuada uma vez, do ponto exato em que parou.
+      let continuou = false;
+      for (let volta = 0; volta < 4; volta++) {
         const restantes = BUSCA_MAX_POR_RESPOSTA - busca.buscas;
         const stream = client.messages.stream({
           model: AI_MODEL,
-          max_tokens: 4096,
+          max_tokens: AYA_MAX_TOKENS,
           system: [{ type: "text", text: systemPromptBase, cache_control: { type: "ephemeral" } }],
           messages: msgs,
           tools: [ferramentaDeBusca(restantes)],
           output_config: { effort: "low" },
         } as any);
-        for await (const ev of stream as any) {
-          if (ev.type === "content_block_start" && ev.content_block?.type === "server_tool_use") {
-            yield STATUS_PREFIXO + STATUS_PESQUISANDO;
-          } else if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta" && ev.delta.text) {
-            yield ev.delta.text as string;
+        let final: any;
+        try {
+          for await (const ev of stream as any) {
+            if (ev.type === "content_block_start" && ev.content_block?.type === "server_tool_use") {
+              yield STATUS_PREFIXO + STATUS_PESQUISANDO;
+            } else if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta" && ev.delta.text) {
+              yield ev.delta.text as string;
+            }
           }
+          final = await stream.finalMessage();
+        } catch (e) {
+          // A continuação falhou: fica o que já chegou, e o fim incompleto é aparado antes de salvar.
+          if (!continuou) throw e;
+          console.error("aya: continuação falhou:", describeAiError(e));
+          break;
         }
-        const final = await stream.finalMessage();
         busca.ler(final.content);
         for (const [k, v] of Object.entries(final.usage ?? {})) if (typeof v === "number") total[k] = (total[k] ?? 0) + v;
         meta.usage = total;
@@ -633,6 +643,13 @@ Deno.serve(async (req) => {
         meta.model = final.model || meta.model;
         if (final.stop_reason === "refusal" && final.content.every((b: any) => b.type !== "text" || !b.text)) throw new Error("refusal");
         // Turno pausado pela API: continua de onde parou, sem passar do limite de buscas da resposta.
+        if (final.stop_reason === "max_tokens" && !continuou) {
+          const parcial = paraContinuar(final.content);
+          if (!parcial) break;
+          continuou = true;
+          msgs.push({ role: "assistant", content: parcial });
+          continue;
+        }
         if ((final.stop_reason as string) !== "pause_turn" || busca.buscas >= BUSCA_MAX_POR_RESPOSTA) break;
         msgs.push({ role: "assistant", content: final.content });
       }
@@ -901,9 +918,16 @@ Deno.serve(async (req) => {
           try {
             const semSinais = (t: string) => t.replace(/\[\[[^\]]*\]\]/g, "");
             if (!semSinais(fullResponse).trim()) emit(AYA_FALHA);
+            // Ainda parou no limite depois de continuar: sai o pedaço final incompleto (nunca link quebrado).
+            let aparado = false;
+            if (meta.provider === "[REDACTED]" && meta.stop_reason === "max_tokens") {
+              const inteiro = semCorteNoFim(fullResponse);
+              fullResponse = inteiro ? `${inteiro}\n\n${AYA_PAROU}` : AYA_FALHA;
+              aparado = true;
+            }
             const daConversa = linksDaConversa([...safeHistory, { content: message }]);
             const conferido = conferirLinks(fullResponse, (u) => busca.conhece(u) || daConversa.has(chaveDoLink(u)));
-            if (conferido.removidos > 0) {
+            if (conferido.removidos > 0 || aparado) {
               fullResponse = conferido.texto;
               send(`data: ${JSON.stringify({ replace: semSinais(fullResponse).trim() })}\n\n`);
             }

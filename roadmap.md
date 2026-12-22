@@ -147,3 +147,8 @@
 # Margens do iPhone em todas as telas (15/12)
 - [x] Faixa fixa no topo, tour dentro da área útil, 5 itens na barra de baixo, Projetos e Trilha sem rolar de lado. Conferido em 390x844 e 375x667 com margens simuladas.
 - [ ] Publicar (aguarda a Juliana) e conferir no iPhone de verdade, com o app instalado.
+
+# Pacote aberto para todas as alunas (22/12)
+- [x] Correções: Aya sem resposta cortada nem link quebrado; Lira usa problema e público recebidos; Alice aceita deixar a logo para depois. 385 testes passando.
+- [x] Chaves do servidor em "todas" (MELHORIAS, PROMPT_PONTE) e Sofia nova para todas (SOFIA_NOVA = on). Trilhas novas desligadas; prompt-ponte só na Lira.
+- [ ] Publicar o site (a Juliana faz em seguida) e conferir com a IA real: resposta longa da Aya, segunda mensagem da Lira, logo para depois na Alice.

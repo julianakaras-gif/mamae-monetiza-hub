@@ -123,3 +123,43 @@ export function linksDaConversa(mensagens: { content: string }[]): Set<string> {
   for (const m of mensagens) for (const u of linksDoTexto(m.content)) s.add(chaveDoLink(u));
   return s;
 }
+
+// ---------- Resposta cortada pelo limite de tamanho ----------
+
+/** Limite de saída das respostas da Aya: os links ao lado de cada concorrente e de cada preço aumentam o texto. */
+export const AYA_MAX_TOKENS = 8000;
+
+/**
+ * Resposta que parou no limite: o que volta para a API para ela continuar exatamente de onde parou.
+ * Só dá para continuar quando o último bloco é texto; o fim do texto vai sem espaço sobrando (exigência da API).
+ */
+export function paraContinuar(content: unknown): unknown[] | null {
+  if (!Array.isArray(content) || content.length === 0) return null;
+  const ultimo = content[content.length - 1] as any;
+  if (ultimo?.type !== "text" || typeof ultimo.text !== "string" || !ultimo.text.trim()) return null;
+  return [...content.slice(0, -1), { ...ultimo, text: ultimo.text.replace(/\s+$/, "") }];
+}
+
+export const AYA_PAROU = "Parei aqui para a mensagem não ficar longa demais. **Quer que eu continue?**";
+
+const FIM_DE_FRASE = /[.!?…:](?:\*\*|["”)\]])*$/;
+
+/**
+ * Texto que ainda terminou no limite depois da continuação: sai o pedaço final incompleto (link aberto,
+ * frase pela metade, linha de lista ou de tabela cortada), para nunca aparecer link quebrado nem palavra cortada.
+ */
+export function semCorteNoFim(texto: string): string {
+  let t = texto.replace(/\s+$/, "");
+  // link ou sinal aberto no fim: "[nome", "[nome](https://ende" ou "[[SINAL"
+  t = t.replace(/\[[^\]\n]*$/, "").replace(/\[[^\]\n]*\]\([^)\n]*$/, "").replace(/https?:\/\/\S*$/, "").replace(/\s+$/, "");
+  const quebra = t.lastIndexOf("\n");
+  const antes = t.slice(0, quebra + 1);
+  let linha = t.slice(quebra + 1);
+  if (!FIM_DE_FRASE.test(linha)) {
+    // volta até o fim da última frase completa da linha; sem nenhuma, a linha inteira sai
+    let fim = -1;
+    for (const m of linha.matchAll(/[.!?…](?:\*\*|["”)\]])*(?=\s)/g)) fim = m.index! + m[0].length;
+    linha = fim > 0 ? linha.slice(0, fim) : "";
+  }
+  return (antes + linha).replace(/\s+$/, "");
+}

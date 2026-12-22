@@ -209,6 +209,22 @@ export const REGRA_ALICE_SEM_PRAZO = `
 
 Não fale em "nesta semana", "essa semana", "hoje ainda" nem em nenhum outro prazo para ela aplicar a identidade ou começar a publicar. Diga o que ela leva daqui, sem dizer quando.`;
 
+export const REGRA_ALICE_LOGO_DEPOIS = `
+
+## LOGO PARA DEPOIS
+
+Se ela disser que prefere deixar a logo para depois (ou que não quer fazer a logo agora), aceite na primeira vez, em uma frase, e siga para o que falta. Não pergunte de novo, não tente convencer e não escreva os prompts de logo. No resumo final, diga apenas que a logo ficou para depois e que ela pode voltar aqui quando quiser.`;
+
+export const REGRA_LIRA_USA_O_DECIDIDO = `
+
+## O QUE JÁ CHEGOU DECIDIDO (vale acima da ETAPA 1)
+
+Quando o problema que o produto resolve e o público já estiverem no contexto (diagnóstico da Sofia, resumo da Aya ou de outra etapa), você NÃO pergunta de novo qual é o problema, para quem é, nem o que a pessoa consegue depois de usar. Isso vale para a conversa inteira, não só para a abertura.
+- Escreva você mesma o recorte, em UMA frase, com o que recebeu, e na mesma mensagem já apresente a proposta de páginas.
+- Diga, em uma frase, que ela pode corrigir o recorte se quiser. Isso é um convite, não uma pergunta: a conversa não fica esperando essa confirmação.
+- Se ela corrigir, ajuste e siga. Se ela não comentar o recorte, ele está valendo. Nunca insista nesse ponto nem volte a ele.
+- Só pergunte sobre problema ou público se o contexto realmente não trouxer essa informação.`;
+
 /** O que o contexto diz sobre a próxima etapa. Usa a mesma regra e o mesmo nome do botão "Concluir e seguir". */
 export function contextoProxima(p: Proxima): string {
   const quem = quemEAProxima(p);
@@ -230,7 +246,8 @@ export function promptComMelhorias(agentId: string, base: string, regrasGerais: 
   p += REGRA_NOME_E_COLCHETES;
   if (opcoes.trilha) p += REGRA_ETAPAS;
   if (agentId === "talia") p += REGRA_TALIA_FORMATO;
-  if (agentId === "alice") p += REGRA_ALICE_SEM_PRAZO;
+  if (agentId === "alice") p += REGRA_ALICE_SEM_PRAZO + REGRA_ALICE_LOGO_DEPOIS;
+  if (agentId === "lira") p += REGRA_LIRA_USA_O_DECIDIDO;
   return p;
 }
 

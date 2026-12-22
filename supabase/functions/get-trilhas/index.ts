@@ -6,6 +6,7 @@ import { trilhasFor, isTrilhaId } from "../_shared/trilhas.ts";
 import { precisaSofiaNova, usaEtapasNovas } from "../_shared/sofia-lifecycle.ts";
 import { trilhaDoProjeto } from "../_shared/trilha-defs.ts";
 import { lerTaliaEFormato } from "../_shared/talia-db.ts";
+import { projetosComSofiaAntiga } from "../_shared/sofia-antiga-db.ts";
 import { SOFIA_ABERTURA, sofiaNovaAtiva } from "../_shared/sofia-diag.ts";
 import { ponteAgentes } from "../_shared/prompt-ponte.ts";
 import { contaDeTestePonte } from "../_shared/ponte-teste.ts";
@@ -53,6 +54,11 @@ Deno.serve(async (req) => {
     const talia = melhorias && (projects ?? []).some((p) => p.trilha === "pp")
       ? await lerTaliaEFormato(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, userId)
       : null;
+    // Quem já respondeu à Sofia antiga num projeto ainda sem trilha continua com ela.
+    const comDiag = new Set((diag.data ?? []).map((r) => r.project_id));
+    const antiga = nova
+      ? await projetosComSofiaAntiga(admin, userId, (projects ?? []).filter((p) => !p.trilha && !comDiag.has(p.id)).map((p) => p.id))
+      : new Set<string>();
     const projectTrilhas: Record<string, unknown> = {};
     const resetProjects: string[] = [];
     for (const p of projects ?? []) {
@@ -71,7 +77,7 @@ Deno.serve(async (req) => {
           feitos: new Set(rows.filter((r) => r.completed || r.skipped).map((r) => r.agent_id)),
         });
       }
-      if (nova && !d.some((r) => !!r.confirmed_at) && precisaSofiaNova(p.trilha, rows, d.length > 0)) resetProjects.push(p.id);
+      if (nova && !d.some((r) => !!r.confirmed_at) && precisaSofiaNova(p.trilha, rows, d.length > 0, antiga.has(p.id))) resetProjects.push(p.id);
     }
     return json({
       trilhas: trilhasFor((projects ?? []).map((p) => p.trilha), profile?.is_admin === true, nova),
