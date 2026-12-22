@@ -19,7 +19,7 @@ export const TIPO_LABEL: Record<TipoEntrega, string> = {
   planilha: "Planilha",
 };
 
-// Chave do servidor PROMPT_PONTE: "off", "teste" (só administradora, padrão) ou "todas".
+// Chave do servidor PROMPT_PONTE: "off", "teste" (padrão: administradora ou conta da lista de teste) ou "todas".
 // Valor que não é reconhecido desliga, para nunca liberar por engano.
 export function ponteModo(setting: string | null | undefined): PonteModo {
   const s = (setting ?? "").trim().toLowerCase();
@@ -27,14 +27,15 @@ export function ponteModo(setting: string | null | undefined): PonteModo {
   return s === "teste" || s === "todas" ? s : "off";
 }
 
-export function ponteAtiva(setting: string | null | undefined, isAdmin: boolean, agentId: string): boolean {
+// contaDeTeste: resultado de contaDeTestePonte (_shared/ponte-teste.ts), conferido no servidor pela conta logada.
+export function ponteAtiva(setting: string | null | undefined, isAdmin: boolean, agentId: string, contaDeTeste = false): boolean {
   const modo = ponteModo(setting);
-  const liberada = modo === "todas" || (modo === "teste" && isAdmin);
+  const liberada = modo === "todas" || (modo === "teste" && (isAdmin === true || contaDeTeste === true));
   return liberada && Object.prototype.hasOwnProperty.call(PONTE_ESPECIALISTAS, agentId) && PONTE_ESPECIALISTAS[agentId].ativa;
 }
 
-export function ponteAgentes(setting: string | null | undefined, isAdmin: boolean): string[] {
-  return Object.keys(PONTE_ESPECIALISTAS).filter((id) => ponteAtiva(setting, isAdmin, id));
+export function ponteAgentes(setting: string | null | undefined, isAdmin: boolean, contaDeTeste = false): string[] {
+  return Object.keys(PONTE_ESPECIALISTAS).filter((id) => ponteAtiva(setting, isAdmin, id, contaDeTeste));
 }
 
 // ---------- Delimitadores na resposta da especialista ----------

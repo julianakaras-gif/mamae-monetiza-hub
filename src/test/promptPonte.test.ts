@@ -5,6 +5,7 @@ import {
   PONTE_INSTRUCOES, PONTE_MENSAGEM_DIRETA, PONTE_META_PALAVRAS, PONTE_NOTA_HISTORICO, semTravessao,
 } from "../../supabase/functions/_shared/prompt-ponte";
 import { askedDirect, repliesAfterDirect } from "@/lib/bridgePrompts";
+import { contaDeTestePonte, PONTE_CONTAS_TESTE } from "../../supabase/functions/_shared/ponte-teste";
 import { writerCallPlan } from "../../supabase/functions/_shared/ai-messages";
 import { bloco, BLOCO_EBOOK, BLOCO_PLANILHA, BLOCO_PLANNER, BLOCO_TEMPLATE } from "./ponteExemplos";
 
@@ -21,6 +22,36 @@ describe("quem vê o prompt-ponte", () => {
     expect(ponteAtiva(undefined, true, "lira")).toBe(true);
     expect(ponteAtiva(undefined, false, "lira")).toBe(false);
     expect(ponteAtiva("teste", false, "lira")).toBe(false);
+  });
+  it("em teste, a conta da lista de teste também vê, sem virar administradora", () => {
+    expect(contaDeTestePonte("juskaras@hotmail.com")).toBe(true);
+    expect(contaDeTestePonte(" JusKaras@Hotmail.com ")).toBe(true);
+    expect(ponteAgentes("teste", false, contaDeTestePonte("juskaras@hotmail.com"))).toEqual(["lira"]);
+    expect(ponteAtiva(undefined, false, "lira", true)).toBe(true);
+    expect(ponteAtiva("teste", false, "noa", true)).toBe(false);
+    expect(ponteAgentes("off", false, true)).toEqual([]);
+    expect(PONTE_CONTAS_TESTE).toEqual(["juskaras@hotmail.com"]);
+  });
+  it("outra aluna, e-mail parecido ou valor que não é texto não entram na lista", () => {
+    for (const e of ["outra@exemplo.com", "juskaras@hotmail.com.br", "xjuskaras@hotmail.com", "juskaras+1@hotmail.com", "", null, undefined, ["juskaras@hotmail.com"], true]) {
+      expect(contaDeTestePonte(e)).toBe(false);
+      expect(ponteAgentes("teste", false, contaDeTestePonte(e))).toEqual([]);
+    }
+  });
+  it("a lista de teste fica só no servidor: nenhum arquivo da tela a importa nem traz o e-mail", () => {
+    const arquivos = Object.entries(import.meta.glob("/src/**/*.{ts,tsx}", { query: "?raw", import: "default", eager: true }) as Record<string, string>)
+      .filter(([caminho]) => !caminho.startsWith("/src/test/"));
+    expect(arquivos.length).toBeGreaterThan(20);
+    for (const [caminho, texto] of arquivos) {
+      expect(texto.includes("ponte-teste"), caminho).toBe(false);
+      expect(texto.toLowerCase().includes("juskaras"), caminho).toBe(false);
+    }
+    // o módulo que a tela importa também não leva a lista
+    const compartilhado = import.meta.glob("/supabase/functions/_shared/prompt-ponte.ts", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    const textoCompartilhado = Object.values(compartilhado)[0];
+    expect(textoCompartilhado.length).toBeGreaterThan(1000);
+    expect(textoCompartilhado.toLowerCase().includes("juskaras")).toBe(false);
+    expect(/from\s+["'][^"']*ponte-teste/.test(textoCompartilhado)).toBe(false);
   });
   it("aluna comum não recebe nada em teste nem em off", () => {
     expect(ponteAgentes("teste", false)).toEqual([]);

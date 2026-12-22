@@ -7,6 +7,7 @@ import { precisaSofiaNova, usaEtapasNovas } from "../_shared/sofia-lifecycle.ts"
 import { TRILHAS, TRILHAS_SOFIA_NOVA } from "../_shared/trilha-defs.ts";
 import { SOFIA_ABERTURA, sofiaNovaAtiva } from "../_shared/sofia-diag.ts";
 import { ponteAgentes } from "../_shared/prompt-ponte.ts";
+import { contaDeTestePonte } from "../_shared/ponte-teste.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -54,7 +55,7 @@ Deno.serve(async (req) => {
       trilhas: trilhasFor((projects ?? []).map((p) => p.trilha), profile?.is_admin === true, nova),
       projectTrilhas, resetProjects, sofiaNova: nova,
       // especialistas com prompt-ponte para esta conta (vazio para quem não tem)
-      promptPonte: ponteAgentes(Deno.env.get("PROMPT_PONTE"), profile?.is_admin === true),
+      promptPonte: ponteAgentes(Deno.env.get("PROMPT_PONTE"), profile?.is_admin === true, contaDeTestePonte(claimsData.claims.email)),
       welcomes: nova ? { ...AGENT_WELCOMES, sofia: SOFIA_ABERTURA } : AGENT_WELCOMES,
     });
   } catch (e) {

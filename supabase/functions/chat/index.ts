@@ -11,6 +11,7 @@ import { SOFIA_TRILHAS } from "../_shared/sofia-score.ts";
 import { SOFIA_NOVA_PROMPT } from "./sofia-nova-prompt.ts";
 import { streamChatCompletion } from "npm:@lovable.dev/ai-gateway@0.3.7";
 import type {} from "../_shared/ai-gateway/models.d.ts";
+import { contaDeTestePonte } from "../_shared/ponte-teste.ts";
 import { concluirPonte, historicoSemPonte, ponteAtiva, ponteMarca, PonteStreamFilter, PONTE_INSTRUCOES, PONTE_PEDIDO_DE_NOVO } from "../_shared/prompt-ponte.ts";
 
 const corsHeaders = {
@@ -3385,9 +3386,10 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Prompt-ponte: PROMPT_PONTE = "off", "teste" (padrão, só administradora) ou "todas"; só especialistas ligadas.
+    // Prompt-ponte: PROMPT_PONTE = "off", "teste" (padrão: administradora ou conta da lista de teste) ou "todas"; só especialistas ligadas.
+    // A conta de teste é conferida pelo e-mail do token verificado, nunca por algo enviado no pedido.
     // Desligado, nada muda: mesmo prompt e mesma transmissão. O limite de resposta é o mesmo nos dois casos.
-    const ponteOn = ponteAtiva(Deno.env.get("PROMPT_PONTE"), profile?.is_admin === true, agent_id);
+    const ponteOn = ponteAtiva(Deno.env.get("PROMPT_PONTE"), profile?.is_admin === true, agent_id, contaDeTestePonte(claimsData.claims.email));
     if (ponteOn) systemPromptBase += PONTE_INSTRUCOES;
     let temIdentidade = false;
 
