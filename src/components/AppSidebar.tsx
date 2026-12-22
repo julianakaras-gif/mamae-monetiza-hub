@@ -1,8 +1,9 @@
-import { Home, Map, Star, FolderOpen, LogOut, Settings } from "lucide-react";
+import { Home, Map, Star, FolderOpen, LogOut, Settings, FileText } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import Logo from "@/components/Logo";
 import { useAuth } from "@/hooks/useAuth";
 import { useAgentProgress } from "@/hooks/useAgentProgress";
+import { useTrilhas } from "@/hooks/useTrilhas";
 
 const menuItems = [
   { title: "Início", path: "/home", icon: Home },
@@ -16,7 +17,12 @@ const AppSidebar = () => {
   const location = useLocation();
   const { profile, signOut, readOnly } = useAuth();
   // Acesso encerrado: só as telas de leitura.
-  const items = readOnly ? menuItems.filter((i) => i.path === "/projetos" || i.path === "/configuracoes") : menuItems;
+  const { promptPonte } = useTrilhas();
+  // "Meus materiais" só aparece para quem tem o prompt-ponte ligado.
+  const withMaterials = promptPonte.length > 0
+    ? [...menuItems.slice(0, 3), { title: "Meus materiais", path: "/materiais", icon: FileText }, ...menuItems.slice(3)]
+    : menuItems;
+  const items = readOnly ? menuItems.filter((i) => i.path === "/projetos" || i.path === "/configuracoes") : withMaterials;
   const { progressPercent } = useAgentProgress();
 
   const userInitial = profile?.name?.charAt(0)?.toUpperCase() || "A";

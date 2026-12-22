@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef, useCallback } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { Fragment, useState, useEffect, useRef, useCallback } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useGoBack } from "@/lib/goBack";
 import { ArrowLeft, Send, Star, CheckCircle2, Copy } from "lucide-react";
@@ -20,12 +20,25 @@ import EbookDownload from "@/components/EbookDownload";
 import { useBusy } from "@/lib/appUpdate";
 import { accessEndedMessage } from "@/lib/access";
 import { countLiraReplies, MIN_LIRA_REPLIES } from "../../supabase/functions/_shared/ebook";
+import { ponteDaMensagem } from "../../supabase/functions/_shared/prompt-ponte";
+import PromptPonte from "@/components/PromptPonte";
+import { BRIDGE_PROMPT_COLUMNS, bridgePromptKeys, readPrefersDirect, writePrefersDirect, type BridgePrompt } from "@/lib/bridgePrompts";
 
 interface ChatMessage {
   id?: string;
   role: "user" | "assistant";
   content: string;
+  /** Prompt-ponte entregue nesta resposta (vem do marcador salvo na conversa). */
+  ponteId?: string | null;
 }
+
+// Mensagem salva → mensagem da tela: guarda o prompt-ponte ligado a ela e tira os marcadores internos.
+const fromSaved = (m: { id: string; role: string; content: string }): ChatMessage => ({
+  id: m.id,
+  role: m.role as "user" | "assistant",
+  content: m.role === "assistant" ? stripInternalMarkers(m.content) : m.content,
+  ponteId: m.role === "assistant" ? ponteDaMensagem(m.content) : null,
+});
 
 const SOFIA_AGENT = {
   id: "sofia",
@@ -59,7 +72,7 @@ const Chat = () => {
   const { favorites, toggleFavorite, refetch } = useAgentProgress();
   const { activeProject, activeProjectId, projects, loading: projectsLoading, loadProjects, setProject } = useProject();
 
-  const { welcomes, error: welcomeError, retry: retryWelcomes, sofiaNova, resetProjects } = useTrilhas();
+  const { welcomes, error: welcomeError, retry: retryWelcomes, sofiaNova, resetProjects, promptPonte } = useTrilhas();
   const welcome = agentId ? welcomes[agentId] : undefined;
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -91,7 +104,32 @@ const Chat = () => {
   const isFav = agentId ? favorites.has(agentId) : false;
   const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
   const hasUserMessage = messages.some((m) => m.role === "user");
-  const showEbook = !readOnly && agentId === "lira" && !!sessionId && countLiraReplies(messages) >= MIN_LIRA_REPLIES;
+  // Prompt-ponte: só para quem o servidor liberou nesta especialista. Para as demais, nada muda.
+  const ponteOn = !!agentId && promptPonte.includes(agentId);
+  const { data: ponte = null } = useQuery({
+    queryKey: bridgePromptKeys.session(sessionId),
+    enabled: ponteOn && !!sessionId,
+    queryFn: async (): Promise<BridgePrompt | null> => {
+      const { data, error } = await supabase
+        .from("bridge_prompts")
+        .select(BRIDGE_PROMPT_COLUMNS)
+        .eq("session_id", sessionId!)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(1);
+      if (error) throw error;
+      return data?.[0] ?? null;
+    },
+  });
+  const [preferDirect, setPreferDirect] = useState(false);
+  useEffect(() => { setPreferDirect(ponte ? readPrefersDirect(ponte.id) : false); }, [ponte?.id]);
+  const choosePreferDirect = (value: boolean) => {
+    if (!ponte) return;
+    writePrefersDirect(ponte.id, value);
+    setPreferDirect(value);
+  };
+  // Com o prompt-ponte entregue, o e-book em PDF fica como plano B: aparece quando ela prefere receber aqui dentro.
+  const showEbook = !readOnly && agentId === "lira" && !!sessionId && countLiraReplies(messages) >= MIN_LIRA_REPLIES && (!ponte || preferDirect);
   const conversationKey = `${messages.length}:${messages[messages.length - 1]?.content.length ?? 0}`;
 
   const copyMessage = async (content: string) => {
@@ -167,7 +205,7 @@ const Chat = () => {
           setHistorical(!!data.historico);
           setPreviousSofia(data.anteriores ?? []);
           setSofiaCurrent(data.current_session_id);
-          const loaded = (data.messages ?? []).map((m: any) => ({ id: m.id, role: m.role, content: m.role === "assistant" ? stripInternalMarkers(m.content) : m.content }));
+          const loaded: ChatMessage[] = (data.messages ?? []).map(fromSaved);
           if (data.retomada) loaded.push({ role: "assistant", content: data.retomada });
           setMessages(loaded.length ? loaded : [{ role: "assistant", content: welcome }]);
           setSessionId(data.session_id);
@@ -225,13 +263,7 @@ const Chat = () => {
         const historyMessages = selectedSession.historyMessages;
 
         if (historyMessages && historyMessages.length > 0) {
-          setMessages(
-            historyMessages.map((m) => ({
-              id: m.id,
-              role: m.role as "user" | "assistant",
-              content: m.role === "assistant" ? stripInternalMarkers(m.content) : m.content,
-            }))
-          );
+          setMessages(historyMessages.map(fromSaved));
         } else {
           setMessages([{ role: "assistant", content: welcome }]);
         }
@@ -335,6 +367,17 @@ const Chat = () => {
           try {
             const parsed = JSON.parse(jsonStr);
             if (parsed.error) { toast.error(parsed.error); continue; }
+            if (parsed.ponte?.id) {
+              // O servidor guardou o prompt-ponte desta resposta: o cartão aparece logo abaixo dela.
+              const row = parsed.ponte as BridgePrompt;
+              queryClient.setQueryData(bridgePromptKeys.session(sessionId), row);
+              queryClient.invalidateQueries({ queryKey: bridgePromptKeys.mine(user?.id) });
+              setMessages((prev) => {
+                const idx = prev.map((m) => m.role).lastIndexOf("assistant");
+                return prev.map((m, i) => (i === idx ? { ...m, ponteId: row.id } : m));
+              });
+              continue;
+            }
             const text = parsed.text;
             if (text) {
               assistantSoFar += text;
@@ -542,8 +585,8 @@ const Chat = () => {
       {/* Messages */}
         <div data-chat-messages className="flex-1 min-h-0 overflow-y-auto px-3 md:px-4 py-4 space-y-4">
           {messages.map((msg, i) => (
+            <Fragment key={i}>
             <div
-              key={i}
               className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"} animate-fade-in`}
             >
               {msg.role === "assistant" &&
@@ -588,6 +631,20 @@ const Chat = () => {
                 )}
               </div>
             </div>
+            {ponte && msg.ponteId === ponte.id && (
+              <div className="md:pl-[44px] animate-fade-in">
+                <PromptPonte
+                  ponte={ponte}
+                  direct={preferDirect}
+                  onDirectChange={choosePreferDirect}
+                  onSaved={(patch) => {
+                    queryClient.setQueryData(bridgePromptKeys.session(sessionId), { ...ponte, ...patch });
+                    queryClient.invalidateQueries({ queryKey: bridgePromptKeys.mine(user?.id) });
+                  }}
+                />
+              </div>
+            )}
+            </Fragment>
           ))}
 
           {isStreaming && messages[messages.length - 1]?.role !== "assistant" && (

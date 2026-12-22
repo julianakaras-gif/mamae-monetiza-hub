@@ -1,3 +1,11 @@
+# Prompt-ponte, etapa 1: só a Lira (22/12)
+- [x] Chave do servidor (off | teste | todas), em teste: só administradora; lista de especialistas com só a Lira ligada.
+- [x] Bloco [PROMPT-PONTE] detectado, escondido durante a resposta, pedido de novo uma vez se vier cortado; partes fixas do prompt garantidas pelo sistema.
+- [x] Tabela de prompts-ponte com acesso só da dona; cartão na conversa, edição salva, cópia com plano manual, "Prefiro receber aqui dentro" e "Meus materiais".
+- [x] 272 testes passaram; cartão conferido na prévia no computador e no celular com respostas simuladas; regras reais da tabela sondadas sem gravar nada.
+- [ ] Testar com a IA real, como administradora: conversa da Lira até a conclusão (bloco gerado na hora certa, tamanho de um e-book longo, segunda tentativa) e colar no Muse.
+- [ ] Liberar para as alunas e publicar: só com nova autorização da Ju.
+
 # Sofia nova: diagnóstico completo (17/12)
 - [x] Questionário fixo e estado no servidor; letras, condicionais, retomada, uma ajuda por pergunta aberta.
 - [x] Pontuação pura com 17 perfis, novas trilhas desligadas/ligadas e tabela de conferência.

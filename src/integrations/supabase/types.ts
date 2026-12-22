@@ -170,6 +170,68 @@ export type Database = {
         }
         Relationships: []
       }
+      bridge_prompts: {
+        Row: {
+          agent_id: string
+          content: string
+          copied_at: string | null
+          created_at: string
+          delivery_type: string
+          id: string
+          project_id: string | null
+          session_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          agent_id: string
+          content: string
+          copied_at?: string | null
+          created_at?: string
+          delivery_type: string
+          id?: string
+          project_id?: string | null
+          session_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          agent_id?: string
+          content?: string
+          copied_at?: string | null
+          created_at?: string
+          delivery_type?: string
+          id?: string
+          project_id?: string | null
+          session_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bridge_prompts_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bridge_prompts_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "agent_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bridge_prompts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ebook_builds: {
         Row: {
           content: Json | null

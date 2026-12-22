@@ -23,6 +23,7 @@ import AdminPage from "@/pages/AdminPage";
 import ImportarAlunas from "@/pages/ImportarAlunas";
 import EnviarAviso from "@/pages/EnviarAviso";
 import EnviarBoasVindas from "@/pages/EnviarBoasVindas";
+import Materiais from "@/pages/Materiais";
 import NotFound from "@/pages/NotFound";
 import { InstallBanner } from "@/components/InstallBanner";
 import { UpdateNotice } from "@/components/UpdateNotice";
@@ -104,6 +105,7 @@ const App = () => (
                   <Route path="/projetos" element={<Projetos />} />
                   <Route path="/projetos/:projectId" element={<ProjetoDetalhe />} />
                   <Route path="/chat/:agentId" element={<Chat />} />
+                  <Route path="/materiais" element={<Materiais />} />
                   <Route path="/configuracoes" element={<Configuracoes />} />
                   <Route path="/admin" element={<AdminPage />} />
                   <Route path="/admin/importar" element={<ImportarAlunas />} />

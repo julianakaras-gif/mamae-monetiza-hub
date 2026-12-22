@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Plus, FolderOpen, ChevronRight, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -21,7 +21,7 @@ const Projetos = () => {
   const { user, readOnly } = useAuth();
   const navigate = useNavigate();
   const { setProject, activeProjectId, loadProjects: reloadProjects } = useProject();
-  const { nodesOf } = useTrilhas();
+  const { nodesOf, promptPonte } = useTrilhas();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [newName, setNewName] = useState("");
@@ -93,6 +93,11 @@ const Projetos = () => {
     <div className="p-4 md:p-8 max-w-4xl mx-auto animate-fade-in">
       <div className="flex items-center justify-between mb-8">
         <h1 className="font-display text-2xl text-foreground">Meus Projetos</h1>
+        {promptPonte.length > 0 && !readOnly && (
+          <Link to="/materiais" className="min-h-11 flex items-center text-sm font-semibold text-primary underline">
+            Meus materiais
+          </Link>
+        )}
       </div>
       <p className="text-sm text-muted-foreground -mt-5 mb-6">
         Toque em um projeto para torná-lo o ativo. A trilha e as conversas com os robôs seguem sempre o projeto ativo.

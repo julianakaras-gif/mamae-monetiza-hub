@@ -11,6 +11,7 @@ import { SOFIA_TRILHAS } from "../_shared/sofia-score.ts";
 import { SOFIA_NOVA_PROMPT } from "./sofia-nova-prompt.ts";
 import { streamChatCompletion } from "npm:@lovable.dev/ai-gateway@0.3.7";
 import type {} from "../_shared/ai-gateway/models.d.ts";
+import { concluirPonte, historicoSemPonte, ponteAtiva, ponteMarca, PonteStreamFilter, PONTE_INSTRUCOES, PONTE_MAX_TOKENS, PONTE_PEDIDO_DE_NOVO } from "../_shared/prompt-ponte.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -3384,6 +3385,12 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Prompt-ponte: PROMPT_PONTE = "off", "teste" (padrão, só administradora) ou "todas"; só especialistas ligadas.
+    // Desligado, nada muda: mesmo prompt, mesmo limite de resposta e mesma transmissão.
+    const ponteOn = ponteAtiva(Deno.env.get("PROMPT_PONTE"), profile?.is_admin === true, agent_id);
+    if (ponteOn) systemPromptBase += PONTE_INSTRUCOES;
+    let temIdentidade = false;
+
     // Verify session belongs to this user, to this robot and to this project
     const sessionCheck = await fetch(
       `${supabaseUrl}/rest/v1/agent_sessions?id=eq.${session_id}&user_id=eq.${userId}&agent_id=eq.${agent_id}&${
@@ -3481,6 +3488,7 @@ Deno.serve(async (req) => {
           const rawId = String(out.agent_id ?? "").replace(/[^a-zA-Z0-9_-]/g, "");
           const safeName = rawId ? rawId.charAt(0).toUpperCase() + rawId.slice(1) : "Agente";
           const safeSummary = String(out.summary ?? "").slice(0, MAX_SUMMARY_LENGTH);
+          if (rawId === "alice" && safeSummary.trim()) temIdentidade = true;
           contextSection += `[${safeName}]\n${safeSummary}\n\n`;
         }
         contextSection += "---\n";
@@ -3566,7 +3574,8 @@ Deno.serve(async (req) => {
     const MAX_HISTORY_CHARS = 200000;
     const cleanHistory = historyArray
       .filter((m: any) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
-      .map((m: any) => ({ role: m.role as "user" | "assistant", content: String(m.content).slice(0, 8000) }))
+      // o marcador do prompt-ponte vira uma nota curta: o texto do prompt nunca volta para a IA
+      .map((m: any) => ({ role: m.role as "user" | "assistant", content: historicoSemPonte(String(m.content)).slice(0, 8000) }))
       .slice(-MAX_HISTORY_MESSAGES);
     const safeHistory: { role: "user" | "assistant"; content: string }[] = [];
     let historyChars = 0;
@@ -3666,7 +3675,7 @@ Deno.serve(async (req) => {
       agentId: agent_id, isAdmin: profile?.is_admin === true, baseModel: AI_MODEL,
       writerModel: Deno.env.get("AI_MODEL_WRITER"), writerAgents: Deno.env.get("AI_WRITER_AGENTS"),
       writerMode: Deno.env.get("AI_WRITER_MODE"),
-    });
+    }).map((c) => (ponteOn ? { ...c, maxTokens: Math.max(c.maxTokens, PONTE_MAX_TOKENS) } : c));
     const GATEWAY_MODEL = "google/gemini-3-flash-preview";
     const useAnthropic =
       pickProvider(Deno.env.get("AI_PROVIDER"), !!ANTHROPIC_API_KEY, profile?.is_admin === true) === "anthropic";
@@ -3793,6 +3802,33 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Prompt-ponte cortado: pede só o bloco de novo, uma vez, sem transmitir nada para a tela.
+    async function pedirPonteDeNovo(visivel: string): Promise<string> {
+      const hist = [...safeHistory, { role: "user" as const, content: message }, { role: "assistant" as const, content: visivel || "(resposta anterior)" }];
+      if (useAnthropic) {
+        const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY!, maxRetries: 0 });
+        const final = await client.messages.stream({
+          model: AI_MODEL,
+          max_tokens: PONTE_MAX_TOKENS,
+          system: [{ type: "text", text: systemPromptBase, cache_control: { type: "ephemeral" } }],
+          messages: buildAnthropicMessages(contextSection, hist, PONTE_PEDIDO_DE_NOVO),
+          output_config: { effort: "low" },
+        } as any).finalMessage();
+        logUsage({ provider: "anthropic", model: final.model || AI_MODEL, usage: final.usage, stop_reason: final.stop_reason }, { ponte: "de_novo" });
+        return final.content.map((b: any) => (b.type === "text" ? b.text : "")).join("");
+      }
+      if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
+      const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: { "Lovable-API-Key": LOVABLE_API_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: GATEWAY_MODEL, messages: [messages[0], ...hist, { role: "user", content: PONTE_PEDIDO_DE_NOVO }] }),
+      });
+      if (!r.ok) throw new Error(`gateway ${r.status}`);
+      const j = await r.json();
+      logUsage({ provider: "lovable", model: GATEWAY_MODEL, usage: j.usage }, { ponte: "de_novo" });
+      return String(j.choices?.[0]?.message?.content ?? "");
+    }
+
     // Espera o primeiro trecho antes de responder: se a Anthropic falhar antes de começar, cai na reserva.
     let meta: AiMeta = { provider: "lovable", model: GATEWAY_MODEL };
     let gen: AsyncGenerator<string> | null = null;
@@ -3854,6 +3890,9 @@ Deno.serve(async (req) => {
     let fullResponse = "";
     let keepPrefix = "";
     let tagFilter = new TagStreamFilter();
+    // Com o prompt-ponte ligado, o bloco e os delimitadores nunca chegam à tela enquanto a resposta chega.
+    let ponteFilter = ponteOn ? new PonteStreamFilter() : null;
+    let ponteSalva: Record<string, unknown> | null = null;
 
     const readable = new ReadableStream({
       async start(controller) {
@@ -3866,7 +3905,8 @@ Deno.serve(async (req) => {
         };
         const emit = (text: string) => {
           fullResponse += text;
-          const filtered = tagFilter.push(text);
+          const semTags = tagFilter.push(text);
+          const filtered = ponteFilter ? ponteFilter.push(semTags) : semTags;
           if (filtered) send(`data: ${JSON.stringify({ text: filtered })}\n\n`);
         };
 
@@ -3938,6 +3978,7 @@ Deno.serve(async (req) => {
             fallbackReason = "refusal";
             fullResponse = keepPrefix;
             tagFilter = new TagStreamFilter();
+            if (ponteFilter) ponteFilter = new PonteStreamFilter();
             send(`data: ${JSON.stringify({ text: "\n\n" })}\n\n`);
             meta = { provider: "lovable", model: GATEWAY_MODEL };
             for await (const t of gatewayText(meta)) emit(t);
@@ -3947,8 +3988,51 @@ Deno.serve(async (req) => {
         }
 
         // Flush any remaining text that was held while waiting for a tag close
-        const flushed = tagFilter.flush();
+        const flushedTags = tagFilter.flush();
+        const flushed = ponteFilter ? ponteFilter.push(flushedTags) + ponteFilter.flush() : flushedTags;
         if (flushed) send(`data: ${JSON.stringify({ text: flushed })}\n\n`);
+
+        // PROMPT-PONTE: tira o bloco da resposta, guarda o prompt e deixa na conversa só um marcador curto.
+        // Bloco cortado é pedido de novo uma vez; se falhar, segue só a entrega direta, sem erro para a aluna.
+        if (ponteOn && fullResponse) {
+          const vivo = setInterval(() => send(": aguarde\n\n"), 10000);
+          try {
+            const fim = await concluirPonte({
+              raw: fullResponse,
+              respostasAnteriores: safeHistory.filter((m, i) => m.role === "assistant" && safeHistory.slice(0, i).some((h) => h.role === "user")).length,
+              temIdentidade,
+              pedirDeNovo: pedirPonteDeNovo,
+            });
+            let visivel = fim.visivel;
+            let acrescimo = fim.acrescimo;
+            if (fim.ponte) {
+              const ins = await fetch(`${supabaseUrl}/rest/v1/bridge_prompts`, {
+                method: "POST",
+                headers: {
+                  apikey: supabaseServiceKey,
+                  Authorization: `Bearer ${supabaseServiceKey}`,
+                  "Content-Type": "application/json",
+                  Prefer: "return=representation",
+                },
+                body: JSON.stringify({ user_id: userId, project_id: project_id ?? null, session_id, agent_id, delivery_type: fim.ponte.tipo, content: fim.ponte.texto }),
+              });
+              const rows = ins.ok ? await ins.json() : null;
+              if (Array.isArray(rows) && rows[0]?.id) {
+                ponteSalva = rows[0];
+                visivel = `${visivel}\n\n${ponteMarca(rows[0].id)}`;
+              } else {
+                console.error("prompt-ponte: não salvou:", ins.status);
+              }
+            }
+            if (acrescimo) send(`data: ${JSON.stringify({ text: acrescimo })}\n\n`);
+            fullResponse = visivel;
+            console.log(JSON.stringify({ ponte: fim.ponte ? "ok" : "sem", de_novo: fim.tentouDeNovo, tipo: fim.ponte?.tipo ?? null, chars: fim.ponte?.texto.length ?? 0, stop_reason: meta.stop_reason ?? null }));
+          } catch (e) {
+            console.error("prompt-ponte: erro ao concluir:", describeAiError(e));
+          } finally {
+            clearInterval(vivo);
+          }
+        }
 
         // SOFIA: no texto salvo fica só o marcador da pergunta que estava em aberto
         if (sofiaStep && fullResponse) fullResponse = fixSofiaTags(fullResponse, sofiaStep.question, sofiaStep.letter);
@@ -4012,6 +4096,8 @@ Deno.serve(async (req) => {
             console.error("save assistant message error:", e);
           }
         }
+        // O cartão só aparece depois que a resposta está salva com o marcador.
+        if (ponteSalva) send(`data: ${JSON.stringify({ ponte: ponteSalva })}\n\n`);
         logUsage(meta, fallbackReason ? { fallback_reason: fallbackReason } : {});
         send("data: [DONE]\n\n");
         try {

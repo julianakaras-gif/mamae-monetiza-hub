@@ -12,3 +12,7 @@
 - Store the new Sofia state and confirmed summary in sofia_diagnostics; reserve/commit turns through server-only RPCs, so concurrent replies cannot replace the first answer and state/messages/trail save atomically.
 - Open the new Sofia through open-sofia, keep every old session readable by its owner, and choose trail definitions per project through get-trilhas; sofia-lifecycle.ts preserves learners who already passed Clara.
 - Keep SOFIA_NOVA in admin-only mode until release is approved; new trails remain inactive in SOFIA_TRILHAS until their specialists are ready.
+
+# Prompt-ponte
+- Keep the bridge-prompt rules (PROMPT_PONTE gate, specialist list, block parsing, stream filter, fixed sections, saved marker) in supabase/functions/_shared/prompt-ponte.ts as pure functions, so chat, get-trilhas, the Chat screen and Vitest share one code path and a specialist's prompt changes only when the gate is on.
+- The prompt text lives only in bridge_prompts (server inserts; the learner may update just content and copied_at); the saved message keeps a short [[PROMPT_PONTE:id]] marker, so the block never reaches summaries or later model calls.
