@@ -6,11 +6,13 @@ import { stripInternalMarkers } from "@/lib/messageText";
 interface ChatMessageContentProps {
   content: string;
   role: "user" | "assistant";
+  /** Pacote de melhorias (só para quem o servidor liberou): links com cara de link, abrindo em outra aba, e quebras de linha da aluna. */
+  enhanced?: boolean;
 }
 
-const ChatMessageContent = ({ content, role }: ChatMessageContentProps) => {
+const ChatMessageContent = ({ content, role, enhanced = false }: ChatMessageContentProps) => {
   if (role === "user") {
-    return <span>{content}</span>;
+    return <span className={enhanced ? "whitespace-pre-wrap break-words" : undefined}>{content}</span>;
   }
 
   return (
@@ -49,6 +51,15 @@ const ChatMessageContent = ({ content, role }: ChatMessageContentProps) => {
         h1: ({ children }) => <h1 className="text-lg font-bold mt-3 mb-2">{children}</h1>,
         h2: ({ children }) => <h2 className="text-base font-bold mt-3 mb-2">{children}</h2>,
         h3: ({ children }) => <h3 className="text-sm font-bold mt-2 mb-1">{children}</h3>,
+        ...(enhanced
+          ? {
+              a: ({ children, href }: { children?: React.ReactNode; href?: string }) => (
+                <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2 break-words">
+                  {children}
+                </a>
+              ),
+            }
+          : {}),
       }}
     >
       {formatAssistantOptions(stripInternalMarkers(content))}

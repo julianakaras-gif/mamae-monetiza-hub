@@ -19,3 +19,12 @@
 - "Prefiro receber aqui dentro" is a learner message (PONTE_MENSAGEM_DIRETA) saved in the conversation; the screen derives the choice and the e-book button from it, so it holds on any device.
 - The prompt text lives only in bridge_prompts (server inserts; the learner may update just content and copied_at); the saved message keeps a short [[PROMPT_PONTE:id]] marker, so the block never reaches summaries or later model calls.
 - Keep the bridge-prompt tester list in server-only _shared/ponte-teste.ts and match it against the verified token email (never the request body or the editable profile), so the list never ships in the browser bundle and being on it grants nothing but the bridge prompt.
+
+# Test package (MELHORIAS)
+- Gate every behaviour of the test package through melhoriasAtivas (_shared/melhorias.ts, MELHORIAS = off | teste | todas) with the tester checked by the verified token email, and pick the prompt through promptDaConta, so an account outside the gate gets byte-identical prompts, openings and summaries after any deploy.
+- Keep robot prompts in chat/prompts.ts and the package texts (prompt patches, Aya search prompt, opening and summary requests) in server-only _shared/melhorias-prompts.ts; the screen imports only _shared/melhorias.ts, which holds no prompt text, so gated prompts never reach the public bundle.
+- Patch an existing prompt through TROCAS as exact "today → new" pairs instead of editing chat/prompts.ts, so Vitest can prove each patch lands once and that the base prompts did not change.
+- Generated openings are requested by the screen with abertura: true and written only by chat (once per empty conversation, fixed opening as fallback), so an opening never counts as a learner message nor repeats on reload.
+- Aya's web search uses Anthropic's server tool only in ayaBuscaText; chat strips any link that came neither from the search nor from the conversation (conferirLinks) and appends the sources to the saved message, so later turns and summaries carry them as plain text.
+- Partial summaries (agent_outputs.is_partial, covers_until) are written only by garantirResumosParciais and never mark progress; complete-agent overwrites them with the full summary.
+- Robots signal a finished delivery with [[ETAPA_PRONTA]] and Talia the format with [[FORMATO:lira|noa|eron]]; both only drive navigation on the screen, while unlocking stays with complete-agent.

@@ -28,6 +28,8 @@ const hash = (o: Record<string, string>) =>
 const PROMPTS_DE_HOJE = "8e3649d0fb4793e77ff22c040a22c01a36b8fe980d8ce4fb3c55b529885af0f3";
 const ABERTURAS_DE_HOJE = "90b94472d4c63f1570f9bad4f3d6e982a33062f6ca2f9aab59128c5d43bd23f8";
 const ROBOS = Object.keys(SYSTEM_PROMPTS);
+// Só as correções do texto do robô, sem as regras novas do fim (que citam [nome] como exemplo do que não mostrar).
+const corrigido = (id: string) => aplicarTrocas(id, SYSTEM_PROMPTS[id]);
 const comPacote = (id: string) => promptDaConta(id, SYSTEM_PROMPTS[id], REGRAS_GERAIS, { on: true, trilha: isTrailAgent(id) });
 
 describe("quem recebe o pacote de melhorias", () => {
@@ -94,17 +96,17 @@ describe("nome da aluna e colchetes", () => {
     }
   });
   it("os moldes que vazavam saem dos prompts", () => {
-    expect(comPacote("clara")).not.toContain("[nome]");
-    expect(comPacote("clara")).toContain('sem nome no contexto, comece só com "Pronto."');
-    for (const m of ["[X]", "[N] vendas", "[meta que ela disser]"]) expect(comPacote("talia")).not.toContain(m);
-    expect(comPacote("alice")).not.toContain("[nome do negócio]");
-    for (const m of ["[quem]", "[resultado]", "[prática]"]) expect(comPacote("kaia")).not.toContain(m);
-    for (const id of ["lira", "noa"]) expect(comPacote(id)).not.toContain("[problema único]");
-    expect(comPacote("nina")).not.toContain("[o problema]");
-    expect(comPacote("malu")).not.toContain("[título ou tema]");
-    expect(comPacote("liora")).not.toContain("[X] publicações");
-    expect(comPacote("sofia")).not.toContain("pergunta [n]");
-    expect(comPacote("nara")).toContain("nunca aparecem na sua resposta");
+    expect(corrigido("clara")).not.toContain("[nome]");
+    expect(corrigido("clara")).toContain('sem nome no contexto, comece só com "Pronto."');
+    for (const m of ["[X]", "[N] vendas", "[meta que ela disser]"]) expect(corrigido("talia")).not.toContain(m);
+    expect(corrigido("alice")).not.toContain("[nome do negócio]");
+    for (const m of ["[quem]", "[resultado]", "[prática]"]) expect(corrigido("kaia")).not.toContain(m);
+    for (const id of ["lira", "noa"]) expect(corrigido(id)).not.toContain("[problema único]");
+    expect(corrigido("nina")).not.toContain("[o problema]");
+    expect(corrigido("malu")).not.toContain("[título ou tema]");
+    expect(corrigido("liora")).not.toContain("[X] publicações");
+    expect(corrigido("sofia")).not.toContain("pergunta [n]");
+    expect(corrigido("nara")).toContain("nunca aparecem na sua resposta");
   });
   it("Bill usa o contexto que recebe de verdade, sem variáveis que não existem", () => {
     for (const v of ["PUBLICO_ALVO", "DOR_RESOLVIDA", "PROMESSA_DO_PRODUTO", "TEMPO_DISPONIVEL"]) expect(comPacote("bill")).not.toContain(v);

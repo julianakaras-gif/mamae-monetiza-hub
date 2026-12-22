@@ -759,7 +759,7 @@ const Chat = () => {
                     : { borderLeftColor: themeColor }
                 }
               >
-                <ChatMessageContent content={msg.content} role={msg.role} />
+                <ChatMessageContent content={msg.content} role={msg.role} enhanced={melhorias} />
                 {msg.role === "assistant" && !(isStreaming && i === messages.length - 1) && (
                   <div className="flex justify-end -mb-1 mt-1">
                     <button

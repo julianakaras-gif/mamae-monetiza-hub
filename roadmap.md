@@ -1,3 +1,17 @@
+# Pacote de melhorias em teste (22/12)
+- [x] Chave única MELHORIAS em "teste": só administradora e juskaras@hotmail.com; as outras alunas seguem iguais (prompts, aberturas e resumo conferidos por teste).
+- [x] Nome no contexto de todos os robôs e correção dos moldes que vazavam (Clara, Talia, Alice, Kaia, Lira, Noa, Nina, Nara, Malu, Bill, Sofia atual, Liora).
+- [x] Abertura gerada com contexto, resumo da conversa inteira com "decidido" e "em aberto", resumo de etapa não concluída.
+- [x] Aya com busca na web (até 3 por resposta, Brasil), fontes com link, "Pesquisando...", falhas tratadas, uso registrado; Talia usa os preços com link.
+- [x] Prazo de produção fora de Talia, Clara e Noa.
+- [x] Botões: e-book só para e-book escrito aqui dentro; "Concluir e seguir para a ..." no fim; Concluir discreto com confirmação.
+- [x] Teclado do celular: Enter pula linha, só o botão envia.
+- [x] Sofia nova liberada para juskaras; trilhas novas desligadas.
+- [x] 336 testes; prévia conferida em tamanho de celular com respostas simuladas; uma busca real com tema fictício.
+- [ ] Teste real da Ju com a conta de teste (conversa completa com a IA real na prévia).
+- [ ] Publicar o site: só com a confirmação da Ju.
+- [ ] A Ju confirmar se a Aya deve pesquisar já na abertura ou só depois do "pode começar" (hoje: depois).
+
 # Prompt-ponte, etapa 1: só a Lira (22/12)
 - [x] Chave do servidor (off | teste | todas), em teste: só administradora; lista de especialistas com só a Lira ligada.
 - [x] Correção: o prompt é um briefing curto (só títulos); o Muse escreve o conteúdo. A Lira gera ao aprovar a lista; mudança gera prompt atualizado; briefing válido não é descartado por ser cedo.

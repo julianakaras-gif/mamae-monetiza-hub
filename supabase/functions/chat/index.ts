@@ -508,7 +508,7 @@ Deno.serve(async (req) => {
           const gerada = aberturaValida(await textoIA(iaConfig(), {
             system: systemPromptBase,
             messages: buildAnthropicMessages(contextSection, [], pedidoDeAbertura(agent_id, fixa)),
-            maxTokens: 600,
+            maxTokens: 2048,
             motivo: "abertura",
           }));
           if (gerada) { texto = gerada; origem = "gerada"; }
