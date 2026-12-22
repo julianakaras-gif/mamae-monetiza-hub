@@ -2,11 +2,12 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { formatAssistantOptions } from "@/lib/formatAssistantOptions";
 import { stripInternalMarkers } from "@/lib/messageText";
+import { semNegritoSolto } from "../../supabase/functions/_shared/melhorias";
 
 interface ChatMessageContentProps {
   content: string;
   role: "user" | "assistant";
-  /** Pacote de melhorias (só para quem o servidor liberou): links com cara de link, abrindo em outra aba, e quebras de linha da aluna. */
+  /** Pacote de melhorias (só para quem o servidor liberou): links com cara de link, abrindo em outra aba, quebras de linha da aluna, cada opção na sua linha e negrito sem par escondido. */
   enhanced?: boolean;
 }
 
@@ -62,7 +63,7 @@ const ChatMessageContent = ({ content, role, enhanced = false }: ChatMessageCont
           : {}),
       }}
     >
-      {formatAssistantOptions(stripInternalMarkers(content))}
+      {enhanced ? formatAssistantOptions(semNegritoSolto(stripInternalMarkers(content)), true) : formatAssistantOptions(stripInternalMarkers(content))}
     </ReactMarkdown>
   );
 };

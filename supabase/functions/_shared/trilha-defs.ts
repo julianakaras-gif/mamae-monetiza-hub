@@ -1,7 +1,7 @@
 // Conteúdo das trilhas: etapas, ordem e textos. Fica SÓ no servidor.
 // O app recebe pela função get-trilhas apenas as trilhas dos projetos da própria aluna.
 // Nunca importe este arquivo (nem trilhas.ts) a partir de src/, fora dos testes.
-import type { TrilhaDef, TrilhaId } from "./trilha-rules.ts";
+import type { TrilhaDef, TrilhaId, VarianteTrilha } from "./trilha-rules.ts";
 
 export const TRILHAS: Record<TrilhaId, TrilhaDef> = {
   af: {
@@ -174,3 +174,31 @@ export const TRILHAS_SOFIA_NOVA: Record<TrilhaId, TrilhaDef> = {
     passos: TRILHAS.pp.passos.filter((p) => p.agentId !== "clara").map((p, i) => ({ ...p, ordem: i + 1 })),
   },
 };
+
+// Pacote de melhorias (só contas liberadas): em projeto de Produto Próprio sem conversa com a Talia, ela não
+// aparece e a Aya fecha formato e preço. O formato fechado deixa aberta só a especialista dele depois da Alice.
+// A Talia e as conversas dela não são apagadas: projeto que já conversou com ela segue com as etapas de sempre.
+export const AYA_FECHA_OQUE = "Pesquisa o seu mercado, com fonte e link, e fecha com você o formato e o preço";
+export const FORMATO_AVISO = "Você fecha o seu formato com a Aya. Abra só quem cuida dele.";
+export const FORMATO_FECHADO_AVISO = "Você fechou o seu formato com a Aya. Se mudar de ideia, volte nela para trocar.";
+
+export function trilhaDoProjeto(id: TrilhaId, v: VarianteTrilha = {}): TrilhaDef {
+  const def = (v.nova ? TRILHAS_SOFIA_NOVA : TRILHAS)[id];
+  if (id !== "pp" || !v.semTalia) return def;
+  const feitos = v.feitos ?? new Set<string>();
+  const passos = def.passos
+    .filter((p) => p.agentId !== "talia")
+    .map((p) => {
+      if (p.agentId === "aya") return { ...p, oque: AYA_FECHA_OQUE };
+      if (!p.alternativas) return p;
+      const fechado = !!v.formato && p.alternativas.some((a) => a.agentId === v.formato) && !p.alternativas.some((a) => a.agentId !== v.formato && feitos.has(a.agentId));
+      return {
+        ...p,
+        oque: "Abra só quem cuida do formato que você fechou com a Aya.",
+        textoAntes: fechado ? FORMATO_FECHADO_AVISO : FORMATO_AVISO,
+        alternativas: fechado ? p.alternativas.filter((a) => a.agentId === v.formato) : p.alternativas,
+      };
+    })
+    .map((p, i) => ({ ...p, ordem: i + 1 }));
+  return { ...def, passos };
+}

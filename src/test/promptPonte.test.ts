@@ -86,11 +86,11 @@ describe("quando a Lira gera o prompt (instruções acrescentadas só com a chav
   it("propõe tudo junto para aprovar: lista com título e linha curta, tamanho e uso, número de páginas, estilo e rodapé", () => {
     expect(PONTE_INSTRUCOES).toContain("Proponha TUDO JUNTO, numa resposta só, para ela aprovar ou trocar, sem virar interrogatório");
     expect(PONTE_INSTRUCOES).toContain("TÍTULO E UMA LINHA CURTA dizendo o que entra ali (até 25 palavras)");
-    expect(PONTE_INSTRUCOES).toContain("Páginas repetidas podem ser agrupadas");
+    expect(PONTE_INSTRUCOES).toContain("Páginas com o mesmo desenho podem ser agrupadas");
     for (const parte of ["o tamanho da página e o uso", "o número aproximado de páginas", "o estilo visual em poucas palavras", "o texto do rodapé"]) expect(PONTE_INSTRUCOES).toContain(parte);
   });
   it("itens já definidos só entram se a conversa definiu; cores com função, no máximo duas fontes, sem inventar", () => {
-    expect(PONTE_INSTRUCOES).toContain("JÁ DEFINIDOS só entra quando a conversa definiu de fato");
+    expect(PONTE_INSTRUCOES).toContain("JÁ DEFINIDOS leva TODOS os itens que a aluna aprovou");
     expect(PONTE_INSTRUCOES).toContain("deixe o campo vazio e não invente: o Muse cria");
     expect(PONTE_INSTRUCOES).toContain("dizendo a função de cada cor (principal, fundo, detalhes, texto)");
     expect(PONTE_INSTRUCOES).toContain("use as cores e as fontes que a aluna disse nesta conversa");
@@ -283,7 +283,10 @@ describe("texto final do prompt", () => {
     const texto = montar(BLOCO_EBOOK);
     expect(texto).toContain("Você tem liberdade para escrever o conteúdo sobre o tema.");
     expect(texto).toContain("Não invente fatos sobre mim, casos, depoimentos, números, estatísticas nem resultados. Se faltar um dado desses, me pergunte antes de escrever.");
-    expect(texto).toContain("Em tema de saúde, dinheiro ou lei, evite afirmação sem fonte e sinalize, no próprio texto, o que eu preciso revisar.");
+    expect(texto).toContain("Em tema de saúde, dinheiro ou lei, evite afirmação sem fonte e me diga na conversa o que eu preciso revisar.");
+    expect(texto).not.toContain("sinalize, no próprio texto");
+    expect(texto).toContain("- Não diga que eu testei, uso ou aplico algo se eu não contei isso. Na página sobre mim, use só o que está neste texto.");
+    expect(texto).toContain("- Não deixe recado para mim dentro do PDF. O que eu precisar revisar ou completar, me diga na conversa. Se faltar meu @ ou contato, pergunte antes; se eu não quiser informar, tire essa parte.");
   });
   it("todo prompt leva as regras fixas de escrita e de entrega, com a página apertada dividida em duas", () => {
     for (const c of [BLOCO_EBOOK, BLOCO_PLANNER, BLOCO_TEMPLATE, BLOCO_PLANILHA]) {

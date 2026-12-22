@@ -146,12 +146,24 @@ describe("Sofia nova: o sistema conduz as perguntas", () => {
     expect(e.respostas).toEqual({ P1: "a", P2: "c" });
   });
 
-  it("resposta sem letra não registra por interpretação da IA e volta à mesma pergunta", () => {
+  it("resposta por extenso: se dá para entender a opção, registra e segue; só pergunta de novo se for ambíguo", () => {
     const e = passo(novoEstado(), "bora").estado;
-    const ok = passo(e, "umas cinco horas por semana", "Cinco horas dá um bom espaço. [[RESP:b]]");
-    expect(ok.estado.respostas.P1).toBeUndefined();
-    expect(perguntasNoTexto(ok.texto)).toEqual(["P1"]);
-    const fora = passo(e, "quanto eu vou ganhar?", "Isso eu não sei te dizer. [[RESP:nenhuma]]");
+    const ok = passo(e, "umas cinco horas por semana", "Cinco horas dá um bom espaço. [[OPCAO:b]]");
+    expect(ok.estado.respostas.P1).toBe("b");
+    expect(perguntasNoTexto(ok.texto)).toEqual(["P2"]);
+    expect(ok.nota).toContain("Ela respondeu por extenso, sem a letra");
+    expect(ok.nota).toContain("com OUTRAS palavras");
+    // letra que não existe na pergunta, ou marcador de outro tipo, não registra nada
+    for (const ia of ["Anotado. [[OPCAO:h]]", "Anotado. [[RESP:b]]", "Anotado. [[OPCAO:a,b]]"]) {
+      const r = passo(e, "umas cinco horas por semana", ia);
+      expect(r.estado.respostas.P1).toBeUndefined();
+      expect(perguntasNoTexto(r.texto)).toEqual(["P1"]);
+    }
+    // ambíguo: a Sofia pergunta de novo com outras palavras, uma pergunta só, e as opções vêm uma por linha
+    const amb = passo(e, "depende muito do dia", "Fiquei em dúvida entre pouco e médio. Numa semana comum, dá pra passar de 3 horas? E no fim de semana? [[AMBIGUA]]");
+    expect(amb.estado.respostas.P1).toBeUndefined();
+    expect(amb.texto).toBe("Fiquei em dúvida entre pouco e médio. Numa semana comum, dá pra passar de 3 horas?\n\na) Menos de 3 horas\nb) De 3 a 7 horas\nc) Mais de 7 horas");
+    const fora = passo(e, "quanto eu vou ganhar?", "Isso eu não sei te dizer. [[AMBIGUA]]");
     expect(fora.estado.respostas.P1).toBeUndefined();
     expect(perguntasNoTexto(fora.texto)).toEqual(["P1"]);
     // IA fora do ar: a conversa não trava
@@ -302,7 +314,7 @@ describe("Sofia nova: trilha, bloco 3 e resultado", () => {
     const s = passo(ateResultado().estado, "Sim!");
     expect(s.usouIA).toBe(false);
     expect(s.confirmar).toBe("produto_proprio");
-    expect(s.texto).toBe("Fechado! Agora você segue com a **Aya**, que vai te guiar na pesquisa do seu primeiro produto, com fonte e link. Tudo o que você me contou já vai junto com você.");
+    expect(s.texto).toBe("Fechado! Agora você segue com a **Aya**, que vai pesquisar o mercado do seu primeiro produto, com fonte e link, e fechar com você o formato e o preço. Tudo o que você me contou já vai junto com você.");
     const resumo = resumoSalvo(s.estado);
     for (const campo of ["Trilha: Produto Próprio", "Segunda opção: Afiliação", "Onde quer chegar: Um negócio de alimentação prática", "Primeiro produto ou serviço: Um guia curto", "Ideia que ela trouxe: Sim, já sei o que quero. Um guia de marmitas",
       "Tempo: De 3 a 7 horas por semana. Em blocos", "Urgência:", "Aparecer:", "Venda por conversa:", "Já tem:", "Pedem ajuda em:", "Fácil pra ela:", "Habilidades: Organizar", "Histórico no digital: Nunca tentei", "Não quer: Nada", "Aprofundamento:\n- "]) {

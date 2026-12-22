@@ -3,6 +3,7 @@
 // e só é refeito quando há mensagem nova. Só roda com o pacote de melhorias ligado para a conta.
 import { conversaParaResumo, pedidoDeResumo, resumoFinal } from "./melhorias-prompts.ts";
 import { isFreeAgent } from "./trilha-rules.ts";
+import { linhaDeFechamento } from "./aya-fechamento.ts";
 
 type Deps = {
   url: string;
@@ -75,7 +76,8 @@ export async function garantirResumosParciais(d: Deps): Promise<void> {
       const c = conversas.find((x) => x.agent_id === agent_id)!;
       const ms = await get(`messages?session_id=eq.${c.session}&select=role,content&order=created_at.asc&limit=1000`);
       const texto = await d.gerar(pedidoDeResumo(nomeDe(agent_id), conversaParaResumo(ms, nomeDe(agent_id), d.limpar), true));
-      const body = JSON.stringify({ summary: resumoFinal(texto, true), is_partial: true, covers_until: c.ultimaMensagem });
+      const fechamento = agent_id === "aya" ? linhaDeFechamento(ms) : "";
+      const body = JSON.stringify({ summary: `${fechamento ? `${fechamento}\n\n` : ""}${resumoFinal(texto, true)}`, is_partial: true, covers_until: c.ultimaMensagem });
       const existente = resumos.find((r) => r.agent_id === agent_id);
       const w = existente
         ? await fetch(`${d.url}/rest/v1/agent_outputs?id=eq.${existente.id}&is_partial=is.true`, { method: "PATCH", headers: { ...headers, "Content-Type": "application/json" }, body })

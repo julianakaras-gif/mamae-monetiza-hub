@@ -23,7 +23,7 @@ import { countLiraReplies, MIN_LIRA_REPLIES } from "../../supabase/functions/_sh
 import { ponteDaMensagem, PONTE_MENSAGEM_DIRETA } from "../../supabase/functions/_shared/prompt-ponte";
 import PromptPonte from "@/components/PromptPonte";
 import { askedDirect, BRIDGE_PROMPT_COLUMNS, bridgePromptKeys, repliesAfterDirect, type BridgePrompt } from "@/lib/bridgePrompts";
-import { enterEnvia, entregaPronta, lerFormato, mostraConcluirDiscreto, mostraEbook, proximaEtapa, rotuloConcluir, temEtapaPronta } from "../../supabase/functions/_shared/melhorias";
+import { artigoDoRobo, enterEnvia, entregaProntaNaConversa, lerFormato, mostraConcluirDiscreto, mostraEbook, proximaEtapa, rotuloConcluir, temEtapaPronta } from "../../supabase/functions/_shared/melhorias";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 interface ChatMessage {
@@ -38,6 +38,10 @@ interface ChatMessage {
 
 // Abertura com contexto: uma conversa só pede a abertura uma vez, mesmo que a tela monte duas vezes.
 const aberturasEmCurso = new Map<string, Promise<ChatMessage[] | null>>();
+
+// Concluir e seguir: a próxima conversa abre na hora, com um aviso, enquanto o resumo da etapa anterior termina
+// no servidor. A abertura da próxima só é pedida depois que o resumo foi salvo.
+let conclusaoEmCurso: { de: string; para: string; promise: Promise<void> } | null = null;
 
 // Mensagem salva → mensagem da tela: guarda o prompt-ponte ligado a ela e tira os marcadores internos.
 const fromSaved = (m: { id: string; role: string; content: string }): ChatMessage => ({
@@ -93,6 +97,8 @@ const Chat = () => {
   const [opening, setOpening] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [confirmComplete, setConfirmComplete] = useState(false);
+  // Chegou aqui por "Concluir e seguir": o resumo da etapa anterior ainda está sendo passado para esta especialista.
+  const [passing, setPassing] = useState(false);
   // Celular (toque): Enter pula linha e só o botão envia. No computador, Enter envia.
   const [touch] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches);
   // A new version never reloads the page over a draft or a pending answer.
@@ -150,7 +156,8 @@ const Chat = () => {
   // o conteúdo só começa a ser escrito depois do pedido de entrega aqui dentro.
   const hasPonte = ponteOn && messages.some((m) => !!m.ponteId);
   // Com o pacote de melhorias: só depois de "Prefiro receber aqui dentro", com o material escrito, e só para e-book.
-  const pronta = melhorias && entregaPronta(messages);
+  // Depois de "Prefiro receber aqui dentro", a entrega só volta a estar pronta com o material escrito.
+  const pronta = melhorias && entregaProntaNaConversa(messages, ponteOn ? PONTE_MENSAGEM_DIRETA : null);
   const showEbook = !readOnly && agentId === "lira" && !!sessionId && (melhorias
     ? mostraEbook({ temPonte: hasPonte, tipo: ponte?.delivery_type, pediuAqui: directAsked, respostasDepois: repliesAfterDirect(messages), respostas: countLiraReplies(messages), pronta, minimo: MIN_LIRA_REPLIES })
     : (hasPonte ? repliesAfterDirect(messages) : countLiraReplies(messages)) >= MIN_LIRA_REPLIES);
@@ -168,15 +175,15 @@ const Chat = () => {
   const canComplete = !readOnly && !isSerena && !isSofia && hasUserMessage && !!lastAssistant && !isStreaming;
 
   // Pacote de melhorias: para onde o botão "Concluir e seguir" leva. A escolha de formato (Lira, Noa ou Eron)
-  // vem do sinal que a Talia deixou na conversa dela; sem sinal, a aluna escolhe na Trilha.
+  // vem do sinal que a Aya (ou, em projeto antigo, a Talia) deixou na conversa; sem sinal, a aluna escolhe na Trilha.
   const nodes = useMemo(() => nodesOf(trilhaId), [nodesOf, trilhaId]);
   const nodeIdx = agentId ? nodes.findIndex((n) => n.includes(agentId)) : -1;
   const precisaFormato = melhorias && nodeIdx >= 0 && (nodes[nodeIdx + 1]?.length ?? 0) > 1;
   const { data: formato = null } = useQuery({
-    queryKey: ["formato-talia", user?.id, activeProjectId],
+    queryKey: ["formato-etapa", user?.id, activeProjectId],
     enabled: precisaFormato && !!user && !!activeProjectId,
     queryFn: async (): Promise<string | null> => {
-      const { data: sessions } = await supabase.from("agent_sessions").select("id").eq("user_id", user!.id).eq("project_id", activeProjectId!).eq("agent_id", "talia");
+      const { data: sessions } = await supabase.from("agent_sessions").select("id").eq("user_id", user!.id).eq("project_id", activeProjectId!).in("agent_id", ["aya", "talia"]);
       const ids = (sessions ?? []).map((x) => x.id);
       if (!ids.length) return null;
       const { data: msgs } = await supabase.from("messages").select("content, created_at").in("session_id", ids).eq("role", "assistant").ilike("content", "%[[FORMATO:%").order("created_at", { ascending: false }).limit(1);
@@ -187,7 +194,8 @@ const Chat = () => {
     () => proximaEtapa(nodes, agentId ?? "", formato, new Set([...completedAgents, ...skippedAgents])),
     [nodes, agentId, formato, completedAgents, skippedAgents],
   );
-  const rotuloFinal = rotuloConcluir(proxima, proxima.tipo === "robo" ? findAgent(proxima.agentId)?.name : null);
+  // O nome da próxima vem da mesma regra que o servidor passa para a especialista que encerra a etapa.
+  const rotuloFinal = rotuloConcluir(proxima);
   const showDiscreet = melhorias && canComplete && mostraConcluirDiscreto(messages);
 
   const [resolvedSession, setResolvedSession] = useState<string | null>(null);
@@ -267,6 +275,35 @@ const Chat = () => {
     const init = async () => {
       setInitializing(true);
       setOpening(false);
+
+      // Veio de "Concluir e seguir": espera o resumo da etapa anterior ser salvo antes de abrir esta conversa.
+      const pendente = conclusaoEmCurso;
+      if (pendente && pendente.para === agentId) {
+        setPassing(true);
+        try {
+          await pendente.promise;
+        } catch (err: any) {
+          if (conclusaoEmCurso === pendente) {
+            conclusaoEmCurso = null;
+            toast.error(err?.message || "Erro ao concluir etapa");
+          }
+          if (cancelled) return;
+          setPassing(false);
+          setIsCompleting(false);
+          navigate(`/chat/${pendente.de}`, { replace: true });
+          return;
+        }
+        if (conclusaoEmCurso === pendente) {
+          conclusaoEmCurso = null;
+          toast.success("Etapa concluída! 🎉");
+        }
+        if (cancelled) return;
+        setPassing(false);
+        setIsCompleting(false);
+      } else {
+        setPassing(false);
+      }
+
       setHistorical(false);
       setPreviousSofia([]);
       setSofiaCurrent(null);
@@ -521,6 +558,11 @@ const Chat = () => {
       setIsStreaming(false);
       setStatus(null);
       queryClient.invalidateQueries({ queryKey: messageUsageKey(user?.id) });
+      // O formato fechado nesta conversa muda a etapa seguinte da trilha e o botão de concluir.
+      if (melhorias && (agentId === "aya" || agentId === "talia")) {
+        queryClient.invalidateQueries({ queryKey: ["trilhas"] });
+        queryClient.invalidateQueries({ queryKey: ["formato-etapa"] });
+      }
     }
 
     // Sofia: assim que a trilha for definida no projeto, segue para a trilha
@@ -540,21 +582,17 @@ const Chat = () => {
         navigate("/trilha", { replace: true });
       }
     }
-  }, [input, sessionId, isStreaming, opening, agentId, agent, sessionProjectId, isSofia, loadProjects, navigate, readOnly, refreshProfile, historical, sofiaCurrent]);
+  }, [input, sessionId, isStreaming, opening, agentId, agent, sessionProjectId, isSofia, loadProjects, navigate, readOnly, refreshProfile, historical, sofiaCurrent, melhorias]);
 
   const handleComplete = async () => {
-    if (!sessionId || !user || !agent || readOnly) return;
+    if (!sessionId || !user || !agent || readOnly || isCompleting) return;
     setIsCompleting(true);
 
-    try {
+    const concluir = async () => {
       const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/complete-agent`;
       const { data: { session: authSession } } = await supabase.auth.getSession();
       const accessToken = authSession?.access_token;
-      if (!accessToken) {
-        toast.error("Sessão expirada. Faça login novamente.");
-        setIsCompleting(false);
-        return;
-      }
+      if (!accessToken) throw new Error("Sessão expirada. Faça login novamente.");
       const resp = await fetch(url, {
         method: "POST",
         headers: {
@@ -575,15 +613,26 @@ const Chat = () => {
         if (resp.status === 403) refreshProfile();
         throw new Error(errData.error || "Erro ao concluir etapa");
       }
-
-      toast.success("Etapa concluída! 🎉");
       await refetch();
-      // Pacote de melhorias: segue direto para a próxima especialista. A etapa acabou de ser concluída no
-      // servidor, e é isso que libera a próxima; quando há escolha a fazer, a aluna escolhe na Trilha.
-      if (melhorias && proxima.tipo === "robo") {
-        queryClient.invalidateQueries({ queryKey: ["formato-talia"] });
-        navigate(`/chat/${proxima.agentId}`);
-      } else navigate("/trilha");
+    };
+
+    // Pacote de melhorias: a próxima conversa abre na hora, com um aviso, enquanto o resumo termina no servidor.
+    // A etapa só fica concluída (e a próxima liberada) quando o servidor responde; se falhar, a aluna volta para cá.
+    if (melhorias && proxima.tipo === "robo" && agentId) {
+      const promise = concluir().then(() => {
+        queryClient.invalidateQueries({ queryKey: ["formato-etapa"] });
+        queryClient.invalidateQueries({ queryKey: ["trilhas"] });
+      });
+      promise.catch(() => undefined);
+      conclusaoEmCurso = { de: agentId, para: proxima.agentId, promise };
+      navigate(`/chat/${proxima.agentId}`);
+      return;
+    }
+
+    try {
+      await concluir();
+      toast.success("Etapa concluída! 🎉");
+      navigate("/trilha");
     } catch (err: any) {
       toast.error(err.message || "Erro ao concluir etapa");
     } finally {
@@ -621,8 +670,13 @@ const Chat = () => {
 
   if (!ready || initializing) {
     return (
-      <div className="h-full flex items-center justify-center">
+      <div className="h-full flex flex-col items-center justify-center gap-4 px-6 text-center">
         <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+        {passing && (
+          <p role="status" data-testid="passando-etapa" className="text-sm text-muted-foreground max-w-xs">
+            Passando tudo o que vocês decidiram para {artigoDoRobo(agent.id)} {agent.name}...
+          </p>
+        )}
       </div>
     );
   }

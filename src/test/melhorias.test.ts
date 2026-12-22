@@ -60,7 +60,7 @@ describe("quem recebe o pacote de melhorias", () => {
       .filter(([caminho]) => !caminho.startsWith("/src/test/"));
     expect(arquivos.length).toBeGreaterThan(20);
     for (const [caminho, texto] of arquivos) {
-      for (const proibido of ["melhorias-prompts", "chat/prompts", "aya-busca", "resumos-parciais"]) expect(texto.includes(proibido), caminho).toBe(false);
+      for (const proibido of ["melhorias-prompts", "chat/prompts", "aya-busca", "resumos-parciais", "aya-fechamento", "talia-db", "trilha-defs"]) expect(texto.includes(proibido), caminho).toBe(false);
     }
     const daTela = Object.values(import.meta.glob("/supabase/functions/_shared/melhorias.ts", { query: "?raw", import: "default", eager: true }) as Record<string, string>)[0];
     expect(/from\s+["']/.test(daTela)).toBe(false);
@@ -248,9 +248,9 @@ describe("abertura com contexto", () => {
     expect(pedidoDeAbertura("aya", "x")).toContain("ainda não pesquisa");
     expect(p).not.toContain("ainda não pesquisa");
   });
-  it("sem contexto ou com falha, entra a abertura fixa: a de sempre, menos Aya e Noa", () => {
+  it("sem contexto ou com falha, entra a abertura fixa: a de sempre, menos Aya, Noa e Alice", () => {
     for (const id of Object.keys(AGENT_WELCOMES)) {
-      expect(aberturaFixa(id, AGENT_WELCOMES), id).toBe(["aya", "noa"].includes(id) ? ABERTURAS_FIXAS[id] : AGENT_WELCOMES[id]);
+      expect(aberturaFixa(id, AGENT_WELCOMES), id).toBe(["aya", "noa", "alice"].includes(id) ? ABERTURAS_FIXAS[id] : AGENT_WELCOMES[id]);
     }
   });
   it("texto gerado só vale se for curto e limpo", () => {

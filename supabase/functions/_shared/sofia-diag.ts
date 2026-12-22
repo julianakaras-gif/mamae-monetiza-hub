@@ -6,6 +6,7 @@ import {
   isTrilhaSofia, ORDEM_TRILHAS, pontuarSofia, SOFIA_TRILHAS, trilhasAtivas,
   type RespostasSofia, type TrilhaSofia,
 } from "./sofia-score.ts";
+import { semNegritoSolto } from "./melhorias.ts";
 
 export const SOFIA_ABERTURA =
   "Oi! Eu sou a Sofia. 🌿\n\n" +
@@ -66,6 +67,10 @@ export function perguntaTexto(id: string): string {
   const p = POR_ID[id];
   if (!p.opcoes) return `**${p.texto}**`;
   return `**${p.texto}**\n\n${p.opcoes.map((o, i) => `${LETRAS[i]}) ${o}`).join("\n")}`;
+}
+/** Só as alternativas, cada uma na própria linha (para pedir de novo com outras palavras). */
+export function opcoesTexto(id: string): string {
+  return (POR_ID[id].opcoes ?? []).map((o, i) => `${LETRAS[i]}) ${o}`).join("\n");
 }
 const opcao = (id: string, letra: string | undefined): string => (letra ? POR_ID[id].opcoes?.[LETRAS.indexOf(letra)] ?? "" : "");
 
@@ -247,9 +252,29 @@ export function limparFala(saida: string): string {
     .join("\n")
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
-    .trim();
+    .trim()
+    .split("\n").map((l) => semNegritoSolto(l)).join("\n");
 }
 
+/** Texto sem nenhuma pergunta: usado quando a pergunta da mensagem é a do sistema. */
+export function semPerguntas(texto: string): string {
+  return texto.split("\n").map((linha) => {
+    if (!linha.includes("?")) return linha;
+    const frases = linha.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [];
+    return frases.filter((f) => !f.trim().endsWith("?")).join("").replace(/\*\*\s*\*\*/g, "").trimEnd() || "\u0000";
+  }).filter((l) => l !== "\u0000").join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** Alternativa que a IA entendeu numa resposta por extenso: só vale letra que existe na pergunta. */
+export function lerOpcaoDaIA(valor: string | undefined, opcoes: number, varias: boolean): string | null {
+  const validas = LETRAS.slice(0, opcoes);
+  let letras = [...new Set(String(valor ?? "").toLowerCase().split(/[^a-z]+/).filter(Boolean))];
+  if (!letras.length || letras.some((l) => l.length !== 1 || !validas.includes(l))) return null;
+  if (!varias) return letras.length === 1 ? letras[0] : null;
+  const nenhuma = LETRAS[opcoes - 1];
+  if (letras.length > 1) letras = letras.filter((l) => l !== nenhuma);
+  return letras.sort().join(",");
+}
 
 /** Uma pergunta por mensagem: conserva a primeira pergunta da IA, descarta perguntas seguintes. */
 export function umaPergunta(texto: string): string {
@@ -423,12 +448,27 @@ function planoPergunta(e: EstadoSofia, mensagem: string, ativas: TrilhaSofia[]):
         concluir: (saida) => seguir(e, reacao(saida), ativas),
       };
     }
+    // Resposta por extenso: se der para entender a alternativa, registra e segue. Só pergunta de novo
+    // quando é mesmo ambíguo, e com outras palavras. A letra que a IA devolve só vale se existir na pergunta.
+    const varias = p.tipo === "multi";
     return {
       tipo: "modelo",
-      nota: `${SIS} Pergunta em aberto: "${p.texto}" Alternativas: ${alternativas}. A resposta não veio com letra válida. NUNCA registre uma alternativa por interpretação do texto: a aluna precisa escolher a letra. Responda em até 2 frases, ajudando a escolher (se ela não sabe, dê 2 ou 3 exemplos sem pressionar), e peça ${p.tipo === "multi" ? "as letras" : "a letra"}. Não escreva pergunta nem alternativas: o sistema acrescenta a pergunta fixa.`,
+      nota:
+        `${SIS} Pergunta em aberto: "${p.texto}" Alternativas: ${alternativas}. Ela respondeu por extenso, sem a letra. ` +
+        `Se der para entender qual alternativa ela quis dizer${varias ? " (podem ser várias)" : ""}, aceite: escreva SÓ 1 frase curta reagindo ao que ela disse (sem elogio, sem pergunta) e termine com [[OPCAO:${varias ? "letras separadas por vírgula" : "letra"}]]. Escolha a alternativa mais próxima do que ela escreveu, mesmo que as palavras não sejam as mesmas. ` +
+        `Só se a resposta ficar mesmo entre duas alternativas, ou não tiver relação com a pergunta, não escolha por ela: em até 2 frases, pergunte de novo com OUTRAS palavras, sem repetir o texto da pergunta, dizendo entre o que você ficou em dúvida, e termine com [[AMBIGUA]]. Se ela disse que não sabe, dê 2 ou 3 exemplos sem pressionar e termine com [[AMBIGUA]]. ` +
+        `Não escreva a lista de alternativas: o sistema acrescenta.`,
       concluir: (saida) => {
-        const fala = reacao(saida) || "Pode responder com a letra da opção que mais combina com você.";
-        return { estado: e, texto: `${fala}\n\n${perguntaTexto(p.id)}` };
+        const m = lerMarcas(saida);
+        const entendida = "AMBIGUA" in m ? null : lerOpcaoDaIA(m.OPCAO, n, varias);
+        if (entendida) {
+          registrar(e, p.id, entendida);
+          return seguir(e, reacao(saida), ativas);
+        }
+        // Com a pergunta refeita pela IA, entram só as alternativas; sem ela, a pergunta fixa inteira.
+        const fala = umaPergunta(limparFala(saida));
+        if (fala && fala.includes("?") && !temPalavraProibida(fala)) return { estado: e, texto: `${fala}\n\n${opcoesTexto(p.id)}` };
+        return { estado: e, texto: `${reacao(saida) || "Não consegui entender qual opção combina mais com você. Qual destas chega mais perto?"}\n\n${perguntaTexto(p.id)}` };
       },
     };
   }
@@ -497,7 +537,7 @@ function planoBloco3(e: EstadoSofia, mensagem: string): Plano {
 
   const paraResumo = (saida: string): Saida => {
     e.fase = "resumo";
-    return { estado: e, texto: `${limparFala(saida) || resumoReserva(e)}\n\n${PERGUNTA_RESUMO}` };
+    return { estado: e, texto: `${semPerguntas(limparFala(saida)) || resumoReserva(e)}\n\n${PERGUNTA_RESUMO}` };
   };
   const pedeResumo = "escreva um resumo curto do que você entendeu dela (de 4 a 6 linhas, com as palavras dela, sem elogio, sem perguntas e sem anunciar o resultado). O sistema acrescenta a pergunta de conferência.";
 
@@ -643,7 +683,9 @@ function planoResultado(e: EstadoSofia, mensagem: string, ativas: TrilhaSofia[])
         return { estado: e, texto: `Entendi. O outro caminho que combina com você é **${nomeDe(segunda)}**, porque ${porque}.\n\nQuer seguir por **${nomeDe(segunda)}**?` };
       }
       const fala = limparFala(saida.replace(/^[ \t>*_-]*(?:ONDE|PRIMEIRO)[ \t*_]*:.*$/gim, "")) || "Me conta o que te deixou em dúvida.";
-      return { estado: e, texto: fala.includes(pergunta) ? fala : `${fala}\n\n${pergunta}` };
+      // Uma pergunta por mensagem: a do sistema.
+      const semOutra = semPerguntas(fala.replace(pergunta, "")) || "Entendi a sua dúvida.";
+      return { estado: e, texto: `${semOutra}\n\n${pergunta}` };
     },
   };
 }

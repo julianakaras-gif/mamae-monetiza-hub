@@ -21,7 +21,7 @@ export interface TrilhaSofiaDef {
 export const SOFIA_TRILHAS: Record<TrilhaSofia, TrilhaSofiaDef> = {
   produto_proprio: {
     id: "produto_proprio", nome: "Produto Próprio", ativa: true, projeto: "pp", especialista: "Aya", artigo: "a",
-    faz: "te guiar na pesquisa do seu primeiro produto, com fonte e link",
+    faz: "pesquisar o mercado do seu primeiro produto, com fonte e link, e fechar com você o formato e o preço",
     pede: "Mais trabalho no começo, pra criar o produto antes de vender.",
   },
   servicos_ia: {

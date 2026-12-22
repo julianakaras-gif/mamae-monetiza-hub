@@ -31,6 +31,13 @@ export interface TrilhaDef {
   passos: TrilhaStep[];
 }
 
+/**
+ * Versão das etapas de um projeto. `nova`: Sofia nova (Produto Próprio sem a Clara). `semTalia`: pacote de
+ * melhorias, a Aya fecha formato e preço. `formato`: o formato fechado com a aluna (lira, noa ou eron);
+ * `feitos`: etapas concluídas ou puladas, para não esconder uma opção que ela já fez.
+ */
+export type VarianteTrilha = { nova?: boolean; semTalia?: boolean; formato?: string | null; feitos?: ReadonlySet<string> };
+
 // Sofia (diagnóstico) e Serena (apoio) ficam sempre liberadas e não fazem parte de nenhuma trilha.
 export const FREE_AGENTS: readonly string[] = ["sofia", "serena"];
 

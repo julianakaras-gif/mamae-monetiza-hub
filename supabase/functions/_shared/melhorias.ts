@@ -31,7 +31,7 @@ export const ETAPA_PRONTA = "[[ETAPA_PRONTA]]";
 const PRONTA_RE = /\[\[\s*ETAPA_PRONTA\s*\]\]/i;
 export const temEtapaPronta = (content: unknown): boolean => typeof content === "string" && PRONTA_RE.test(content);
 
-/** Formato fechado pela Talia: qual especialista constrói o produto. Só estes três valores valem. */
+/** Formato fechado com a aluna (pela Aya; em projeto antigo, pela Talia): qual especialista constrói o produto. Só estes três valores valem. */
 export type Formato = "lira" | "noa" | "eron";
 const FORMATO_RE = /\[\[\s*FORMATO\s*:\s*(lira|noa|eron)\s*\]\]/gi;
 export function lerFormato(content: unknown): Formato | null {
@@ -50,7 +50,7 @@ export type Proxima =
 
 /**
  * Para onde o botão "Concluir e seguir" leva. `nodes` são as etapas agrupadas da trilha do projeto.
- * Numa etapa com opções (Lira, Noa ou Eron) só abre direto a opção que a Talia fechou e que não está
+ * Numa etapa com opções (Lira, Noa ou Eron) só abre direto a opção do formato fechado e que não está
  * bloqueada por outra opção já feita ou pulada. Nunca libera nada: quem libera é a conclusão no servidor.
  */
 export function proximaEtapa(nodes: string[][], agentId: string, formato: string | null, feitos: ReadonlySet<string> = new Set()): Proxima {
@@ -65,10 +65,45 @@ export function proximaEtapa(nodes: string[][], agentId: string, formato: string
 }
 
 const ROBOS_NO_MASCULINO: readonly string[] = ["eron", "bill", "lucca"];
-export function rotuloConcluir(p: Proxima, nomeDaProxima?: string | null): string {
+/** Nome de uma especialista como aparece na tela. É a ÚNICA fonte do nome da próxima etapa: botão e texto usam esta. */
+export const nomeDoRobo = (id: string): string => (id ? id.charAt(0).toUpperCase() + id.slice(1).toLowerCase() : "");
+export const artigoDoRobo = (id: string): "a" | "o" => (ROBOS_NO_MASCULINO.includes(id) ? "o" : "a");
+/** "a Alice", "o Eron"; null quando não há uma próxima especialista definida. */
+export function quemEAProxima(p: Proxima): string | null {
+  return p.tipo === "robo" ? `${artigoDoRobo(p.agentId)} ${nomeDoRobo(p.agentId)}` : null;
+}
+export function rotuloConcluir(p: Proxima, _nome?: string | null): string {
   if (p.tipo === "fim") return "Concluir minha trilha";
-  if (p.tipo === "robo" && nomeDaProxima) return `Concluir e seguir para ${ROBOS_NO_MASCULINO.includes(p.agentId) ? "o" : "a"} ${nomeDaProxima}`;
-  return "Concluir e escolher o próximo passo";
+  const quem = quemEAProxima(p);
+  return quem ? `Concluir e seguir para ${quem}` : "Concluir e escolher o próximo passo";
+}
+
+/**
+ * O texto de quem encerra a etapa nunca cita outra especialista como a próxima: se a mensagem de encerramento
+ * disser "seguir pra X" com um nome diferente do que o botão mostra, entra o nome do botão.
+ * `robos` são as especialistas da trilha do projeto.
+ */
+export function corrigirProxima(texto: string, p: Proxima, robos: readonly string[]): string {
+  if (p.tipo !== "robo") return texto;
+  const outros = robos.filter((id) => id !== p.agentId && /^[a-z]+$/.test(id)).map(nomeDoRobo);
+  if (!outros.length) return texto;
+  const masc = artigoDoRobo(p.agentId) === "o";
+  const re = new RegExp(`(seguir|avan[cç]ar|continuar)(\\s+)(pra|pro|para\\s+[ao]|com\\s+[ao])(\\s+)(${outros.join("|")})(?![A-Za-zÀ-ú])`, "g");
+  return texto.replace(re, (_m, verbo: string, e1: string, prep: string, e2: string) => {
+    const base = prep.toLowerCase();
+    const nova = base === "pra" || base === "pro" ? (masc ? "pro" : "pra") : `${base.split(/\s+/)[0]} ${masc ? "o" : "a"}`;
+    return `${verbo}${e1}${nova}${e2}${nomeDoRobo(p.agentId)}`;
+  });
+}
+
+// ---------- Talia fora da trilha ----------
+
+/**
+ * Com o pacote ligado, a Talia não aparece em projeto de Produto Próprio que nunca conversou com ela:
+ * quem fecha formato e preço é a Aya. Projeto que já tem conversa (ou etapa) da Talia continua com ela.
+ */
+export function semTaliaNoProjeto(input: { melhorias: boolean; trilha: unknown; temConversaTalia: boolean; taliaFeita: boolean }): boolean {
+  return input.melhorias === true && input.trilha === "pp" && !input.temConversaTalia && !input.taliaFeita;
 }
 
 // ---------- Botões ----------
@@ -82,6 +117,17 @@ type Msg = { role: string; content: string; pronta?: boolean; ponteId?: string |
 export function entregaPronta(messages: Msg[]): boolean {
   return messages.some((m) => m.role === "assistant" && (m.pronta === true || !!m.ponteId));
 }
+
+/**
+ * Depois de "Prefiro receber aqui dentro", a entrega só volta a estar pronta quando o material foi escrito
+ * (novo sinal da especialista) ou quando um prompt-ponte novo foi gerado. Antes desse pedido, vale a regra de cima.
+ */
+export function entregaProntaNaConversa(messages: Msg[], mensagemAquiDentro?: string | null): boolean {
+  let i = -1;
+  if (mensagemAquiDentro) messages.forEach((m, k) => { if (m.role === "user" && m.content.trim() === mensagemAquiDentro) i = k; });
+  return i < 0 ? entregaPronta(messages) : entregaPronta(messages.slice(i + 1));
+}
+
 
 export function mostraConcluirDiscreto(messages: Msg[]): boolean {
   return entregaPronta(messages) || messages.filter((m) => m.role === "user").length >= MIN_RESPOSTAS_CONCLUIR;
@@ -103,3 +149,36 @@ export function enterEnvia(e: { key: string; shiftKey: boolean; isComposing?: bo
   if (e.key !== "Enter" || e.shiftKey || e.isComposing) return false;
   return !toque;
 }
+
+// ---------- Exibição ----------
+
+/** Marcador de negrito sem par não aparece: numa linha com número ímpar de "**", o último sai. */
+export function semNegritoSolto(text: string): string {
+  let emCodigo = false;
+  return String(text ?? "").split("\n").map((linha) => {
+    if (/^\s*```/.test(linha)) { emCodigo = !emCodigo; return linha; }
+    if (emCodigo) return linha;
+    const n = (linha.match(/\*\*/g) ?? []).length;
+    if (n % 2 === 0) return linha;
+    const i = linha.lastIndexOf("**");
+    return (linha.slice(0, i) + linha.slice(i + 2)).replace(/[ \t]+$/, "");
+  }).join("\n");
+}
+
+// ---------- Exibição ----------
+
+/** Marcador de negrito sem par não aparece: numa linha com número ímpar de "**", o último sai. */
+export function semNegritoSolto(text: string): string {
+  let emCodigo = false;
+  return String(text ?? "").split("\n").map((linha) => {
+    if (/^\s*```/.test(linha)) { emCodigo = !emCodigo; return linha; }
+    if (emCodigo) return linha;
+    const n = (linha.match(/\*\*/g) ?? []).length;
+    if (n % 2 === 0) return linha;
+    const i = linha.lastIndexOf("**");
+    return (linha.slice(0, i) + linha.slice(i + 2)).replace(/[ \t]+$/, "");
+  }).join("\n");
+}
+
+/** Sem o sinal de entrega (quando a etapa ainda não pode ser dada como pronta). */
+export const semEtapaPronta = (content: string): string => content.replace(/\n?[ \t]*\[\[\s*ETAPA_PRONTA\s*\]\]/gi, "");

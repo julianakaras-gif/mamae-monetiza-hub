@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { buildAnthropicMessages, businessContext, describeAiError, pickProvider, writerCallPlan, startTextAttempt, type AnthropicCallConfig } from "../_shared/ai-messages.ts";
 import { hasActiveAccess } from "../_shared/access.ts";
-import { canUseAgent, isFreeAgent } from "../_shared/trilhas.ts";
+import { canUseAgent, isFreeAgent, trilhaNodes } from "../_shared/trilhas.ts";
 import { fetchProjectProgress } from "../_shared/progress-db.ts";
 import { ensureSofiaQuestion, fixSofiaTags, parseSofiaAnswers, sofiaAnswersComplete, sofiaAnswerTags, sofiaTurn, stripSofiaAnswerTags, TagStreamFilter, type SofiaAnswer, type SofiaTurn } from "../_shared/sofia.ts";
 import { calcularTrilhaSofia, sofiaConfirmReply, sofiaDirectReply, sofiaReveal, sofiaRevealed } from "../_shared/sofia-trilha.ts";
@@ -14,13 +14,14 @@ import type {} from "../_shared/ai-gateway/models.d.ts";
 import { SYSTEM_PROMPTS, REGRA_PUBLICO, REGRA_TAMANHO, REGRAS_GERAIS } from "./prompts.ts";
 import { AGENT_WELCOMES } from "../_shared/agent-welcomes.ts";
 import { isTrailAgent } from "../_shared/trilhas.ts";
-import { melhoriasAtivas, temEtapaPronta, veSofiaNovaComoTeste } from "../_shared/melhorias.ts";
-import { aberturaFixa, aberturaValida, AYA_FALHA, AYA_SEM_BUSCA_NOTA, contextoDasEtapas, pedidoDeAbertura, promptDaConta } from "../_shared/melhorias-prompts.ts";
+import { corrigirProxima, melhoriasAtivas, proximaEtapa, semEtapaPronta, temEtapaPronta, veSofiaNovaComoTeste, type Proxima } from "../_shared/melhorias.ts";
+import { aberturaFixa, aberturaValida, AYA_FALHA, AYA_SEM_BUSCA_NOTA, contextoDasEtapas, contextoProxima, pedidoDeAbertura, promptDaConta } from "../_shared/melhorias-prompts.ts";
+import { ayaPodeConcluir, notaDaAya } from "../_shared/aya-fechamento.ts";
 import { BUSCA_MAX_POR_RESPOSTA, ColetorDeBusca, conferirLinks, ferramentaDeBusca, linksDaConversa, listaDeFontes, chaveDoLink, STATUS_PESQUISANDO, STATUS_PREFIXO } from "../_shared/aya-busca.ts";
 import { textoIA, type IaConfig } from "../_shared/ia-texto.ts";
 import { garantirResumosParciais } from "../_shared/resumos-parciais.ts";
 import { contaDeTestePonte } from "../_shared/ponte-teste.ts";
-import { concluirPonte, historicoSemPonte, ponteAtiva, ponteContextoNome, ponteMarca, PonteStreamFilter, PONTE_INSTRUCOES, PONTE_PEDIDO_DE_NOVO } from "../_shared/prompt-ponte.ts";
+import { concluirPonte, extrairPonte, historicoSemPonte, ponteAtiva, ponteContextoNome, ponteMarca, PonteStreamFilter, PONTE_INSTRUCOES, PONTE_PEDIDO_DE_NOVO } from "../_shared/prompt-ponte.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -145,9 +146,7 @@ Deno.serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    systemPromptBase = promptDaConta(agent_id, systemPromptBase, REGRAS_GERAIS, { on: melhoriasOn, trilha: naTrilha });
     const ponteOn = ponteAtiva(Deno.env.get("PROMPT_PONTE"), profile?.is_admin === true, agent_id, contaTeste);
-    if (ponteOn) systemPromptBase += PONTE_INSTRUCOES;
     // Aya com busca na web: só com o pacote ligado para a conta.
     const ayaOn = melhoriasOn && agent_id === "aya";
 
@@ -168,16 +167,30 @@ Deno.serve(async (req) => {
 
     // SECURITY: só conversa com robô já liberado no projeto, pela mesma regra da tela
     // (sequência, pular, escolha de um entre Lira/Noa/Eron). Sofia e Serena ficam sempre liberadas.
+    // Com o pacote de melhorias, o progresso também diz se a Talia saiu da trilha do projeto e qual formato foi fechado.
+    const progress = !isFreeAgent(agent_id) && project_id && (profile?.is_admin !== true || melhoriasOn)
+      ? await fetchProjectProgress(supabaseUrl, supabaseServiceKey, userId, project_id, { melhorias: melhoriasOn })
+      : null;
     if (!isFreeAgent(agent_id) && profile?.is_admin !== true) {
-      const progress = project_id
-        ? await fetchProjectProgress(supabaseUrl, supabaseServiceKey, userId, project_id)
-        : { found: false, trilhaId: null, rows: [], nova: false };
-      if (!progress.found || !canUseAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows, nova: progress.nova })) {
+      if (!progress?.found || !canUseAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows, nova: progress.nova, variante: progress.variante })) {
         return new Response(JSON.stringify({ error: "Esta etapa ainda não está liberada na sua trilha." }), {
           status: 403,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
+    }
+    // Projeto sem a Talia (só com o pacote ligado): a Aya fecha formato e preço, e ninguém cita a Talia.
+    const semTalia = melhoriasOn && progress?.variante?.semTalia === true;
+    systemPromptBase = promptDaConta(agent_id, systemPromptBase, REGRAS_GERAIS, { on: melhoriasOn, trilha: naTrilha, semTalia });
+    if (ponteOn) systemPromptBase += PONTE_INSTRUCOES;
+    // A próxima etapa, pela mesma regra e com o mesmo nome do botão "Concluir e seguir" da tela.
+    let proxima: Proxima | null = null;
+    let robosDaTrilha: string[] = [];
+    if (melhoriasOn && naTrilha && progress?.found && progress.trilhaId) {
+      const feitos = new Set(progress.rows.filter((r) => r.completed || r.skipped).map((r) => r.agent_id));
+      const nodes = trilhaNodes(progress.trilhaId as never, { nova: progress.nova, ...progress.variante, feitos });
+      robosDaTrilha = nodes.flat();
+      if (robosDaTrilha.includes(agent_id)) proxima = proximaEtapa(nodes, agent_id, progress.variante?.formato ?? null, feitos);
     }
 
     // SECURITY: limite mensal de mensagens por aluna (protege o custo da IA). Renova no dia 1º (horário de Brasília).
@@ -357,6 +370,8 @@ Deno.serve(async (req) => {
         // sem diagnóstico, segue normal
       }
     }
+
+    if (proxima) contextSection += contextoProxima(proxima);
 
     const systemPrompt = systemPromptBase + contextSection;
 
@@ -590,7 +605,8 @@ Deno.serve(async (req) => {
     const busca = new ColetorDeBusca();
     async function* ayaBuscaText(meta: AiMeta): AsyncGenerator<string> {
       const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY!, maxRetries: 0 });
-      const msgs: any[] = buildAnthropicMessages(contextSection, safeHistory, message);
+      // A nota lembra à Aya os preços e os links que a pesquisa já trouxe: o relatório final usa todos.
+      const msgs: any[] = buildAnthropicMessages(contextSection, safeHistory, message, notaDaAya(safeHistory) || null);
       const total: Record<string, number> = {};
       for (let volta = 0; volta < 3; volta++) {
         const restantes = BUSCA_MAX_POR_RESPOSTA - busca.buscas;
@@ -903,6 +919,21 @@ Deno.serve(async (req) => {
             }
           } catch (e) {
             console.error("aya: erro ao fechar a resposta:", describeAiError(e));
+          }
+        }
+
+        // ENCERRAMENTO (pacote de melhorias): a Aya só dá a etapa como pronta com formato e preço fechados,
+        // e o texto de quem encerra cita a mesma próxima especialista que o botão mostra.
+        if (melhoriasOn && naTrilha && temEtapaPronta(fullResponse)) {
+          if (agent_id === "aya" && semTalia && !ayaPodeConcluir([...safeHistory, { role: "assistant", content: fullResponse }])) {
+            fullResponse = semEtapaPronta(fullResponse);
+          } else if (proxima) {
+            const certo = corrigirProxima(fullResponse, proxima, robosDaTrilha);
+            if (certo !== fullResponse) {
+              fullResponse = certo;
+              const visivel = (ponteOn ? extrairPonte(certo).visivel : certo).replace(/\[\[[^\]]*\]\]/g, "").trim();
+              send(`data: ${JSON.stringify({ replace: visivel })}\n\n`);
+            }
           }
         }
 

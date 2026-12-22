@@ -9,6 +9,7 @@ import { contaDeTestePonte } from "../_shared/ponte-teste.ts";
 import { historicoSemPonte } from "../_shared/prompt-ponte.ts";
 import { melhoriasAtivas, veSofiaNovaComoTeste } from "../_shared/melhorias.ts";
 import { conversaParaResumo, pedidoDeResumo, pedidoDeResumoDeSempre, resumoFinal } from "../_shared/melhorias-prompts.ts";
+import { linhaDeFechamento } from "../_shared/aya-fechamento.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -90,9 +91,9 @@ Deno.serve(async (req) => {
       if (typeof project_id !== "string" || !UUID_RE.test(project_id) || !isTrailAgent(agent_id)) {
         return jsonResponse({ error: "Requisição inválida" }, 400);
       }
-      const progress = await fetchProjectProgress(supabaseUrl, supabaseServiceKey, userId, project_id);
+      const progress = await fetchProjectProgress(supabaseUrl, supabaseServiceKey, userId, project_id, { melhorias: melhoriasOn });
       if (!progress.found) return jsonResponse({ error: "Projeto não encontrado ou acesso negado" }, 403);
-      if (!canSkipAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows, isAdmin, nova: progress.nova })) {
+      if (!canSkipAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows, isAdmin, nova: progress.nova, variante: progress.variante })) {
         return jsonResponse({ error: NOT_UNLOCKED }, 403);
       }
       const svc = {
@@ -168,9 +169,9 @@ Deno.serve(async (req) => {
     // SECURITY: só conclui etapa já liberada no projeto, pela mesma regra da tela.
     if (!isAdmin) {
       const progress = project_id
-        ? await fetchProjectProgress(supabaseUrl, supabaseServiceKey, userId, project_id)
-        : { found: false, trilhaId: null, rows: [], nova: false };
-      if (!progress.found || !canUseAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows, nova: progress.nova })) {
+        ? await fetchProjectProgress(supabaseUrl, supabaseServiceKey, userId, project_id, { melhorias: melhoriasOn })
+        : { found: false, trilhaId: null, rows: [], nova: false, variante: undefined };
+      if (!progress.found || !canUseAgent({ agentId: agent_id, trilhaId: progress.trilhaId, rows: progress.rows, nova: progress.nova, variante: progress.variante })) {
         return jsonResponse({ error: NOT_UNLOCKED }, 403);
       }
     }
@@ -201,6 +202,7 @@ Deno.serve(async (req) => {
     // decidiu do que ficou em aberto. Para as demais contas, o resumo é o de sempre.
     let resumoCompleto: string | null = null;
     let cobreAte: string | null = null;
+    let fechamento = "";
     if (melhoriasOn) {
       const allRes = await fetch(
         `${supabaseUrl}/rest/v1/messages?session_id=eq.${session_id}&select=role,content,created_at&order=created_at.asc&limit=1000`,
@@ -211,6 +213,8 @@ Deno.serve(async (req) => {
         const nome = agent_id.charAt(0).toUpperCase() + agent_id.slice(1).toLowerCase();
         resumoCompleto = pedidoDeResumo(nome, conversaParaResumo(all, nome, historicoSemPonte), false);
         cobreAte = all[all.length - 1].created_at ?? null;
+        // Aya: formato e preço escolhidos PELA ALUNA, lidos da conversa pelo sistema, abrem o resumo.
+        if (agent_id === "aya") fechamento = linhaDeFechamento(all);
       }
     }
 
@@ -298,6 +302,7 @@ Deno.serve(async (req) => {
     }
 
     if (resumoCompleto) summaryText = resumoFinal(summaryText, false);
+    if (fechamento) summaryText = `${fechamento}\n\n${summaryText}`;
     // Com o pacote ligado, o resumo fica marcado como de etapa concluída (substitui um resumo parcial anterior).
     const marca = resumoCompleto ? { is_partial: false, covers_until: cobreAte } : {};
 

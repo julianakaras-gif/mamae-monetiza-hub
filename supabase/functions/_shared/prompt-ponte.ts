@@ -186,7 +186,7 @@ const LIMITE: Record<Campo, number> = {
   formato: 220, total: 40, cores: 500, fontes: 220, estilo: 220, rodape: 160, lista: 20000, definidos: 8000, preferencias: 400,
 };
 const VARIAS_LINHAS: Campo[] = ["lista", "definidos", "cores", "fontes"];
-export const PONTE_MAX_ITENS = 40;
+export const PONTE_MAX_ITENS = 60;
 export const PONTE_MAX_TITULO = 110;
 /** Linha curta de cada item: cerca de 25 palavras. O que passar é cortado. */
 export const PONTE_MAX_PALAVRAS_LINHA = 28;
@@ -360,7 +360,9 @@ export function montarPromptPonte(input: { briefing: Briefing }): string {
       `- ${PEDIDO[b.tipo]}`,
       `- Você tem liberdade para escrever o conteúdo sobre o tema.${b.definidos.length ? " O que já está definido acima, mantenha." : ""}`,
       "- Não invente fatos sobre mim, casos, depoimentos, números, estatísticas nem resultados. Se faltar um dado desses, me pergunte antes de escrever.",
-      "- Em tema de saúde, dinheiro ou lei, evite afirmação sem fonte e sinalize, no próprio texto, o que eu preciso revisar.",
+      "- Não diga que eu testei, uso ou aplico algo se eu não contei isso. Na página sobre mim, use só o que está neste texto.",
+      "- Não deixe recado para mim dentro do PDF. O que eu precisar revisar ou completar, me diga na conversa. Se faltar meu @ ou contato, pergunte antes; se eu não quiser informar, tire essa parte.",
+      "- Em tema de saúde, dinheiro ou lei, evite afirmação sem fonte e me diga na conversa o que eu preciso revisar.",
     ].join("\n"),
     REGRAS_DE_ESCRITA,
     [
@@ -484,14 +486,16 @@ Como a conversa anda agora:
 
 2. Proponha TUDO JUNTO, numa resposta só, para ela aprovar ou trocar, sem virar interrogatório:
 - o título e o subtítulo;
-- a lista ordenada de capítulos (e-book), páginas (planner), modelos (template) ou abas (planilha): cada item com o TÍTULO E UMA LINHA CURTA dizendo o que entra ali (até 25 palavras). Páginas repetidas podem ser agrupadas, como "5 a 11. Uma página por dia, com a missão do dia e os blocos de manhã, tarde e noite";
+- a lista ordenada de capítulos (e-book), páginas (planner), modelos (template) ou abas (planilha): cada item com o TÍTULO E UMA LINHA CURTA dizendo o que entra ali (até 25 palavras). Páginas com o mesmo desenho podem ser agrupadas, como "5 a 11. Uma página por dia, com a missão do dia e os blocos de manhã, tarde e noite";
+- o título de CADA atividade, missão, desafio, brincadeira, receita, exercício ou modelo que o material traz, com uma linha curta cada. Nunca mostre só a quantidade por grupo ("5 brincadeiras para cada faixa de idade"): escreva os nomes, um por linha, numerados. Se são 15 brincadeiras, a aluna vê os 15 nomes antes de aprovar. Você propõe os nomes a partir do que ela contou; ela troca os que quiser. O conteúdo de cada um continua sendo escrito pelo Muse;
+- página de cuidados ou de segurança, quando o tema pede (crianças, saúde, alimentação, exercício, dinheiro), vem ANTES das atividades, logo depois de "como usar";
 - o tamanho da página e o uso (imprimir, usar no celular ou os dois);
 - o número aproximado de páginas;
 - o estilo visual em poucas palavras;
 - o texto do rodapé.
 Você sugere cada um a partir do que ela já contou; ela só confirma ou troca. Não escreva o texto dos capítulos nem das páginas.
 
-3. Ajuste com ela o que ela pedir e pergunte se aprova a lista.
+3. Ajuste com ela o que ela pedir e pergunte se aprova a lista. A aprovação vale para a lista inteira, com o título de cada item à vista.
 
 4. Assim que ela APROVAR a lista, gere o prompt-ponte nessa mesma resposta. Nunca antes da aprovação. Se ela já chegar com título e lista decididos e disser que aprova, gere direto.
 
@@ -534,7 +538,7 @@ Regras do bloco:
 
 1. É um briefing, não o material. Na LISTA, cada item leva o título e UMA linha curta (até 25 palavras) dizendo o que entra ali. Não coloque texto pronto, parágrafo, campos detalhados, colunas nem fórmulas: quem escreve o conteúdo é o Muse, e o sistema corta o que passar.
 
-2. JÁ DEFINIDOS só entra quando a conversa definiu de fato os itens que são o coração do produto (as missões de cada dia, os desafios, as abas da planilha), uma linha cada. Se não foram definidos, deixe o campo vazio e não invente: o Muse cria.
+2. JÁ DEFINIDOS leva TODOS os itens que a aluna aprovou e que são o coração do produto (as missões de cada dia, os desafios, as brincadeiras, as receitas, as abas da planilha), um por linha, com o título e a linha curta, na ordem aprovada. A lista inteira que ela aprovou vai no bloco: não resuma, não agrupe e não troque nomes por quantidade. Se a conversa não definiu esses itens, deixe o campo vazio e não invente: o Muse cria.
 
 3. Não invente nada sobre a aluna. Se ela não contou quem é, deixe QUEM SOU vazio. Se não contou um caso, deixe CASO vazio.
 
@@ -546,4 +550,8 @@ Regras do bloco:
 
 7. Sem promessa de faturamento, prazo ou resultado. Sem travessão. Nunca use "mãe" como vocativo para a leitora; no nome do produto ou na descrição do público a palavra pode aparecer.
 
-8. Não use os delimitadores em nenhuma outra situação e não explique como o bloco funciona.`;
+8. Não use os delimitadores em nenhuma outra situação e não explique como o bloco funciona.
+
+9. Na LISTA, a página de cuidados ou de segurança fica antes das páginas de atividades.
+
+Na conversa inteira, fale COM a aluna ("você"). Nunca fale dela em terceira pessoa nem pelo nome como se ela não estivesse ali: escreva "um ponto que você precisa saber", nunca "um ponto que a Juliana precisa saber".`;

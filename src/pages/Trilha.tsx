@@ -14,7 +14,7 @@ import AgentCard from "@/components/AgentCard";
 import { Badge } from "@/components/ui/badge";
 
 type RenderNode =
-  | { kind: "agent"; agentId: string; textoAntes?: string; textoDepois?: string; divisoria?: string }
+  | { kind: "agent"; agentId: string; oque?: string; textoAntes?: string; textoDepois?: string; divisoria?: string }
   | { kind: "alternativas"; alternativas: TrilhaAlternativa[]; textoAntes?: string; divisoria?: string };
 
 /**
@@ -43,6 +43,7 @@ function buildRenderNodes(trilha: TrilhaDef | undefined): RenderNode[] {
     nodes.push({
       kind: "agent",
       agentId: passo.agentId,
+      oque: passo.oque,
       textoAntes: passo.textoAntes,
       textoDepois: passo.textoDepois,
       divisoria: passo.divisoria,
@@ -72,7 +73,7 @@ const Trilha = () => {
 
   const projectTrilhaId = (activeProject as any)?.trilha as TrilhaId | undefined;
   const trilhaId = isAdmin && previewTrilhaId ? previewTrilhaId : projectTrilhaId;
-  const { trilhas, definitionOf, resetProjects, loading: definitionsLoading, error: trilhaError, retry: retryTrilha } = useTrilhas();
+  const { trilhas, definitionOf, resetProjects, melhorias, loading: definitionsLoading, error: trilhaError, retry: retryTrilha } = useTrilhas();
   const trilha = trilhaId ? definitionOf(trilhaId, isAdmin && previewTrilhaId ? null : activeProjectId) : undefined;
   const nodes = useMemo(() => buildRenderNodes(trilha), [trilha]);
 
@@ -265,8 +266,10 @@ const Trilha = () => {
 
                 {node.kind === "agent" ? (
                   (() => {
-                    const agent = findAgent(node.agentId);
-                    if (!agent) return null;
+                    const found = findAgent(node.agentId);
+                    if (!found) return null;
+                    // Pacote de melhorias: o cartão da Aya descreve o que ela faz nesta trilha (o texto vem do servidor).
+                    const agent = melhorias && found.id === "aya" && node.oque ? { ...found, desc: node.oque } : found;
                     const status = getAgentStatus(agent.id);
                     return (
                       <AgentCard
