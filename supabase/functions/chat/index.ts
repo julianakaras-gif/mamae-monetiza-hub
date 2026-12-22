@@ -11,7 +11,7 @@ import { SOFIA_TRILHAS } from "../_shared/sofia-score.ts";
 import { SOFIA_NOVA_PROMPT } from "./sofia-nova-prompt.ts";
 import { streamChatCompletion } from "npm:@lovable.dev/ai-gateway@0.3.7";
 import type {} from "../_shared/ai-gateway/models.d.ts";
-import { concluirPonte, historicoSemPonte, ponteAtiva, ponteMarca, PonteStreamFilter, PONTE_INSTRUCOES, PONTE_MAX_TOKENS, PONTE_PEDIDO_DE_NOVO } from "../_shared/prompt-ponte.ts";
+import { concluirPonte, historicoSemPonte, ponteAtiva, ponteMarca, PonteStreamFilter, PONTE_INSTRUCOES, PONTE_PEDIDO_DE_NOVO } from "../_shared/prompt-ponte.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -3386,7 +3386,7 @@ Deno.serve(async (req) => {
     }
 
     // Prompt-ponte: PROMPT_PONTE = "off", "teste" (padrão, só administradora) ou "todas"; só especialistas ligadas.
-    // Desligado, nada muda: mesmo prompt, mesmo limite de resposta e mesma transmissão.
+    // Desligado, nada muda: mesmo prompt e mesma transmissão. O limite de resposta é o mesmo nos dois casos.
     const ponteOn = ponteAtiva(Deno.env.get("PROMPT_PONTE"), profile?.is_admin === true, agent_id);
     if (ponteOn) systemPromptBase += PONTE_INSTRUCOES;
     let temIdentidade = false;
@@ -3675,7 +3675,7 @@ Deno.serve(async (req) => {
       agentId: agent_id, isAdmin: profile?.is_admin === true, baseModel: AI_MODEL,
       writerModel: Deno.env.get("AI_MODEL_WRITER"), writerAgents: Deno.env.get("AI_WRITER_AGENTS"),
       writerMode: Deno.env.get("AI_WRITER_MODE"),
-    }).map((c) => (ponteOn ? { ...c, maxTokens: Math.max(c.maxTokens, PONTE_MAX_TOKENS) } : c));
+    });
     const GATEWAY_MODEL = "google/gemini-3-flash-preview";
     const useAnthropic =
       pickProvider(Deno.env.get("AI_PROVIDER"), !!ANTHROPIC_API_KEY, profile?.is_admin === true) === "anthropic";
@@ -3809,7 +3809,7 @@ Deno.serve(async (req) => {
         const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY!, maxRetries: 0 });
         const final = await client.messages.stream({
           model: AI_MODEL,
-          max_tokens: PONTE_MAX_TOKENS,
+          max_tokens: 4096,
           system: [{ type: "text", text: systemPromptBase, cache_control: { type: "ephemeral" } }],
           messages: buildAnthropicMessages(contextSection, hist, PONTE_PEDIDO_DE_NOVO),
           output_config: { effort: "low" },
@@ -3999,7 +3999,6 @@ Deno.serve(async (req) => {
           try {
             const fim = await concluirPonte({
               raw: fullResponse,
-              respostasAnteriores: safeHistory.filter((m, i) => m.role === "assistant" && safeHistory.slice(0, i).some((h) => h.role === "user")).length,
               temIdentidade,
               pedirDeNovo: pedirPonteDeNovo,
             });

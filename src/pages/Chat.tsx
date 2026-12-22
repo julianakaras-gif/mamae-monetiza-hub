@@ -20,9 +20,9 @@ import EbookDownload from "@/components/EbookDownload";
 import { useBusy } from "@/lib/appUpdate";
 import { accessEndedMessage } from "@/lib/access";
 import { countLiraReplies, MIN_LIRA_REPLIES } from "../../supabase/functions/_shared/ebook";
-import { ponteDaMensagem } from "../../supabase/functions/_shared/prompt-ponte";
+import { ponteDaMensagem, PONTE_MENSAGEM_DIRETA } from "../../supabase/functions/_shared/prompt-ponte";
 import PromptPonte from "@/components/PromptPonte";
-import { BRIDGE_PROMPT_COLUMNS, bridgePromptKeys, readPrefersDirect, writePrefersDirect, type BridgePrompt } from "@/lib/bridgePrompts";
+import { askedDirect, BRIDGE_PROMPT_COLUMNS, bridgePromptKeys, repliesAfterDirect, type BridgePrompt } from "@/lib/bridgePrompts";
 
 interface ChatMessage {
   id?: string;
@@ -121,15 +121,22 @@ const Chat = () => {
       return data?.[0] ?? null;
     },
   });
-  const [preferDirect, setPreferDirect] = useState(false);
-  useEffect(() => { setPreferDirect(ponte ? readPrefersDirect(ponte.id) : false); }, [ponte?.id]);
+  // "Prefiro receber aqui dentro": a Lira ainda não escreveu o material, então o botão pede que ela escreva
+  // aqui na conversa. O pedido fica na própria conversa, e é por ele que a tela sabe da escolha.
+  const ponteIdx = ponte ? messages.findIndex((m) => m.ponteId === ponte.id) : -1;
+  const directAsked = ponteIdx >= 0 && askedDirect(messages, ponteIdx);
+  const [showPromptAgain, setShowPromptAgain] = useState(false);
+  useEffect(() => { setShowPromptAgain(false); }, [ponte?.id, directAsked]);
   const choosePreferDirect = (value: boolean) => {
-    if (!ponte) return;
-    writePrefersDirect(ponte.id, value);
-    setPreferDirect(value);
+    if (!value) { setShowPromptAgain(true); return; }
+    setShowPromptAgain(false);
+    if (!directAsked) sendMessage(PONTE_MENSAGEM_DIRETA);
   };
-  // Com o prompt-ponte entregue, o e-book em PDF fica como plano B: aparece quando ela prefere receber aqui dentro.
-  const showEbook = !readOnly && agentId === "lira" && !!sessionId && countLiraReplies(messages) >= MIN_LIRA_REPLIES && (!ponte || preferDirect);
+  // O e-book em PDF aparece quando há conteúdo escrito, como hoje. Numa conversa com prompt-ponte,
+  // o conteúdo só começa a ser escrito depois do pedido de entrega aqui dentro.
+  const hasPonte = ponteOn && messages.some((m) => !!m.ponteId);
+  const showEbook = !readOnly && agentId === "lira" && !!sessionId &&
+    (hasPonte ? repliesAfterDirect(messages) : countLiraReplies(messages)) >= MIN_LIRA_REPLIES;
   const conversationKey = `${messages.length}:${messages[messages.length - 1]?.content.length ?? 0}`;
 
   const copyMessage = async (content: string) => {
@@ -305,11 +312,13 @@ const Chat = () => {
     return () => { cancelled = true; };
   }, [user, agentId, ready, sessionProjectId, accountReadOnly, welcome, sofiaNova, requestedSession, resolvedSession]);
 
-  const sendMessage = useCallback(async () => {
-    if (!input.trim() || !sessionId || isStreaming || !agent || readOnly) return;
+  const sendMessage = useCallback(async (override?: string) => {
+    const fromButton = typeof override === "string";
+    const userMessage = (fromButton ? override : input).trim();
+    if (!userMessage || !sessionId || isStreaming || !agent || readOnly) return;
 
-    const userMessage = input.trim();
-    setInput("");
+    // Mensagem enviada por um botão não apaga o que a aluna estava digitando.
+    if (!fromButton) setInput("");
     setMessages((prev) => [...prev, { role: "user", content: userMessage }]);
     setIsStreaming(true);
 
@@ -635,7 +644,8 @@ const Chat = () => {
               <div className="md:pl-[44px] animate-fade-in">
                 <PromptPonte
                   ponte={ponte}
-                  direct={preferDirect}
+                  direct={directAsked && !showPromptAgain}
+                  directDisabled={isStreaming || readOnly}
                   onDirectChange={choosePreferDirect}
                   onSaved={(patch) => {
                     queryClient.setQueryData(bridgePromptKeys.session(sessionId), { ...ponte, ...patch });
@@ -728,7 +738,7 @@ const Chat = () => {
               disabled={isStreaming}
             />
             <button
-              onClick={sendMessage}
+              onClick={() => sendMessage()}
               disabled={!input.trim() || isStreaming}
               className="p-2.5 rounded-xl text-primary-foreground transition-colors disabled:opacity-30"
               style={{ backgroundColor: themeColor }}

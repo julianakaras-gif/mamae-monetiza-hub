@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { PONTE_MENSAGEM_DIRETA } from "../../supabase/functions/_shared/prompt-ponte";
 
 export type BridgePrompt = {
   id: string;
@@ -25,22 +26,15 @@ export async function saveBridgePrompt(id: string, patch: { content?: string; co
   if (error) throw error;
 }
 
-const DIRECT_KEY = (id: string) => `desperta:ponte-direta:${id}`;
+type Msg = { role: string; content: string };
 
-// Escolha "Prefiro receber aqui dentro", lembrada neste aparelho.
-export function readPrefersDirect(id: string): boolean {
-  try {
-    return localStorage.getItem(DIRECT_KEY(id)) === "1";
-  } catch {
-    return false;
-  }
+// A aluna pediu a entrega aqui dentro (botão "Prefiro receber aqui dentro") depois da mensagem de índice `after`.
+export function askedDirect(messages: Msg[], after: number): boolean {
+  return messages.slice(after + 1).some((m) => m.role === "user" && m.content.trim() === PONTE_MENSAGEM_DIRETA);
 }
 
-export function writePrefersDirect(id: string, value: boolean) {
-  try {
-    if (value) localStorage.setItem(DIRECT_KEY(id), "1");
-    else localStorage.removeItem(DIRECT_KEY(id));
-  } catch {
-    /* sem armazenamento: vale só nesta visita */
-  }
+// Respostas da especialista depois do primeiro pedido de entrega aqui dentro: é quando há conteúdo escrito.
+export function repliesAfterDirect(messages: Msg[]): number {
+  const i = messages.findIndex((m) => m.role === "user" && m.content.trim() === PONTE_MENSAGEM_DIRETA);
+  return i < 0 ? 0 : messages.slice(i + 1).filter((m) => m.role === "assistant" && m.content.trim()).length;
 }

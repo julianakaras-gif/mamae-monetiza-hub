@@ -1,9 +1,11 @@
 # Prompt-ponte, etapa 1: só a Lira (22/12)
 - [x] Chave do servidor (off | teste | todas), em teste: só administradora; lista de especialistas com só a Lira ligada.
-- [x] Bloco [PROMPT-PONTE] detectado, escondido durante a resposta, pedido de novo uma vez se vier cortado; partes fixas do prompt garantidas pelo sistema.
-- [x] Tabela de prompts-ponte com acesso só da dona; cartão na conversa, edição salva, cópia com plano manual, "Prefiro receber aqui dentro" e "Meus materiais".
-- [x] 272 testes passaram; cartão conferido na prévia no computador e no celular com respostas simuladas; regras reais da tabela sondadas sem gravar nada.
-- [ ] Testar com a IA real, como administradora: conversa da Lira até a conclusão (bloco gerado na hora certa, tamanho de um e-book longo, segunda tentativa) e colar no Muse.
+- [x] Correção: o prompt é um briefing curto (só títulos); o Muse escreve o conteúdo. A Lira gera ao aprovar a lista; mudança gera prompt atualizado; briefing válido não é descartado por ser cedo.
+- [x] Pedido ao Muse por tipo e regra de não inventar fatos nas partes fixas; limite de resposta da Lira de volta ao valor de sempre.
+- [x] "Prefiro receber aqui dentro" pede à Lira que escreva na conversa; botão do e-book só com conteúdo escrito.
+- [x] Tabela de prompts-ponte com acesso só da dona; cartão, edição salva, cópia com plano manual e "Meus materiais".
+- [x] 283 testes passaram; cartão e botões conferidos na prévia com respostas simuladas; regras reais da tabela sondadas sem gravar nada.
+- [ ] Testar com a IA real, como administradora: a Lira só gerar depois da aprovação, não escrever capítulos antes, gerar prompt atualizado, seguir escrevendo após "Prefiro receber aqui dentro"; colar no Muse.
 - [ ] Liberar para as alunas e publicar: só com nova autorização da Ju.
 
 # Sofia nova: diagnóstico completo (17/12)

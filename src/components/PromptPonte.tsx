@@ -6,15 +6,17 @@ import { useBusy } from "@/lib/appUpdate";
 
 type Props = {
   ponte: Pick<BridgePrompt, "id" | "content" | "delivery_type" | "copied_at">;
-  /** A aluna escolheu a entrega direta (o material na conversa). */
+  /** A aluna escolheu a entrega direta (a especialista escreve o material na conversa). */
   direct?: boolean;
+  /** Enquanto uma resposta está chegando, a escolha fica bloqueada. */
+  directDisabled?: boolean;
   /** Sem esta função, o botão "Prefiro receber aqui dentro" não aparece. */
   onDirectChange?: (direct: boolean) => void;
   onSaved?: (patch: { content?: string; copied_at?: string }) => void;
 };
 
 // Cartão do prompt-ponte: a aluna copia o texto e cola no Muse dela, que monta o material.
-const PromptPonte = ({ ponte, direct = false, onDirectChange, onSaved }: Props) => {
+const PromptPonte = ({ ponte, direct = false, directDisabled = false, onDirectChange, onSaved }: Props) => {
   const [text, setText] = useState(ponte.content);
   const [saved, setSaved] = useState(ponte.content);
   const [open, setOpen] = useState(false);
@@ -84,18 +86,18 @@ const PromptPonte = ({ ponte, direct = false, onDirectChange, onSaved }: Props) 
   if (direct) {
     return (
       <section aria-label="Entrega aqui dentro" className="w-full max-w-full rounded-2xl border border-border bg-card p-4">
-        <h2 className="font-display text-lg text-foreground m-0">Seu material está nesta conversa</h2>
+        <h2 className="font-display text-lg text-foreground m-0">A Lira escreve o material aqui na conversa</h2>
         <p className="mt-1 text-sm text-foreground">
           {ponte.delivery_type === "ebook"
-            ? "Para ter o arquivo, use o botão “Baixar meu e-book em PDF”, logo abaixo."
-            : "Se quiser o passo a passo para montar você mesma, é só pedir para a Lira."}
+            ? "Ela parte do título e dos capítulos que você aprovou. Quando o texto estiver escrito, o botão “Baixar meu e-book em PDF” aparece abaixo."
+            : "Ela parte do título e da lista que você aprovou, uma parte por vez."}
         </p>
         <button
           type="button"
           onClick={() => onDirectChange?.(false)}
           className="mt-3 min-h-11 px-3 rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted transition-colors"
         >
-          Usar o prompt para o Muse
+          Ver o prompt para o Muse
         </button>
       </section>
     );
@@ -163,7 +165,8 @@ const PromptPonte = ({ ponte, direct = false, onDirectChange, onSaved }: Props) 
         <button
           type="button"
           onClick={() => onDirectChange(true)}
-          className="mt-2 w-full min-h-11 px-3 rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted transition-colors"
+          disabled={directDisabled}
+          className="disabled:opacity-60 mt-2 w-full min-h-11 px-3 rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted transition-colors"
         >
           Prefiro receber aqui dentro
         </button>

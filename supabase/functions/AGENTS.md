@@ -14,5 +14,7 @@
 - Keep SOFIA_NOVA in admin-only mode until release is approved; new trails remain inactive in SOFIA_TRILHAS until their specialists are ready.
 
 # Prompt-ponte
-- Keep the bridge-prompt rules (PROMPT_PONTE gate, specialist list, block parsing, stream filter, fixed sections, saved marker) in supabase/functions/_shared/prompt-ponte.ts as pure functions, so chat, get-trilhas, the Chat screen and Vitest share one code path and a specialist's prompt changes only when the gate is on.
+- Keep the bridge-prompt rules (PROMPT_PONTE gate, specialist list, block parsing, stream filter, fixed sections, saved marker) in _shared/prompt-ponte.ts as pure functions, so chat, get-trilhas, the Chat screen and Vitest share one code path and a specialist's prompt changes only when the gate is on.
+- The specialist fills labelled briefing fields and the system assembles the prompt (lerBriefing/montarPromptPonte), keeping only list titles, so the model cannot put written material or its own rules into the text the learner copies.
+- "Prefiro receber aqui dentro" is a learner message (PONTE_MENSAGEM_DIRETA) saved in the conversation; the screen derives the choice and the e-book button from it, so it holds on any device.
 - The prompt text lives only in bridge_prompts (server inserts; the learner may update just content and copied_at); the saved message keeps a short [[PROMPT_PONTE:id]] marker, so the block never reaches summaries or later model calls.

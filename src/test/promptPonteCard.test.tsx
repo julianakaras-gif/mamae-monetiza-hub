@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import PromptPonte from "@/components/PromptPonte";
 import { copyText } from "@/lib/copyText";
-import { readPrefersDirect, writePrefersDirect } from "@/lib/bridgePrompts";
 
 const saveBridgePrompt = vi.hoisted(() => vi.fn());
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
@@ -76,16 +75,22 @@ describe("cartão do prompt-ponte", () => {
     expect(saveBridgePrompt).not.toHaveBeenCalled();
   });
 
-  it("Prefiro receber aqui dentro avisa a tela, e a entrega direta permite voltar ao prompt", () => {
+  it("Prefiro receber aqui dentro avisa a tela, e a entrega direta permite rever o prompt", () => {
     const onDirectChange = vi.fn();
     const { rerender } = render(<PromptPonte ponte={{ ...ponte, delivery_type: "ebook" }} onDirectChange={onDirectChange} />);
     fireEvent.click(screen.getByRole("button", { name: "Prefiro receber aqui dentro" }));
     expect(onDirectChange).toHaveBeenCalledWith(true);
     rerender(<PromptPonte ponte={{ ...ponte, delivery_type: "ebook" }} direct onDirectChange={onDirectChange} />);
-    expect(screen.getByText(/Baixar meu e-book em PDF/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "A Lira escreve o material aqui na conversa" })).toBeInTheDocument();
+    expect(screen.getByText(/Quando o texto estiver escrito, o botão “Baixar meu e-book em PDF” aparece abaixo/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Copiar meu prompt" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Usar o prompt para o Muse" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ver o prompt para o Muse" }));
     expect(onDirectChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("enquanto uma resposta está chegando, a escolha fica bloqueada", () => {
+    render(<PromptPonte ponte={ponte} directDisabled onDirectChange={() => {}} />);
+    expect(screen.getByRole("button", { name: "Prefiro receber aqui dentro" })).toBeDisabled();
   });
 
   it("sem a função da entrega direta (Meus materiais), o botão não aparece", () => {
@@ -102,13 +107,5 @@ describe("cópia e escolha da entrega", () => {
     expect(document.execCommand).toHaveBeenCalledWith("copy");
     document.execCommand = vi.fn(() => false);
     expect(await copyText("abc")).toBe(false);
-  });
-  it("lembra a escolha da entrega direta por prompt", () => {
-    expect(readPrefersDirect("a")).toBe(false);
-    writePrefersDirect("a", true);
-    expect(readPrefersDirect("a")).toBe(true);
-    expect(readPrefersDirect("b")).toBe(false);
-    writePrefersDirect("a", false);
-    expect(readPrefersDirect("a")).toBe(false);
   });
 });
